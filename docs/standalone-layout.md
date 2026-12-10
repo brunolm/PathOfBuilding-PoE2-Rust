@@ -110,8 +110,20 @@ and tag it `rust-v<version>`. The tag is built and published by **Rust release**
 (`.github/workflows/rust-release.yml`) on a Windows runner: it checks the tag against the
 version, runs `cargo xtask dist`, calculates a build with the packaged `pob-cli` with
 `POB_NO_DEV_FALLBACK=1`, and publishes the release with the three assets above and notes
-generated from the merged pull requests (`.github/release.yml`). A version with a
-pre-release suffix is published as a GitHub pre-release.
+generated from the merged pull requests (`.github/release.yml`), plus the installer below. A
+version with a pre-release suffix is published as a GitHub pre-release.
+
+### Installer
+
+`tools/installer/build.ps1` compiles `tools/installer/pob.iss` (Inno Setup 6) into
+`PathOfBuilding-PoE2-Setup-<version>.exe` beside the release folder; the release workflow runs
+it after `cargo xtask dist`. The setup installs the release folder per user, with no admin
+prompt, into `%LOCALAPPDATA%\Programs\Path of Building PoE2 (Rust)`, since updates rewrite
+the program folder. It adds a Start menu shortcut (a desktop one optionally), an uninstaller
+and `installed.cfg`, which keeps settings and builds in `Documents\Path of Building (PoE2)`,
+the folder the Lua PoB uses. Updates then work as for the zip: the folder keeps its
+`manifest.xml`, and downloads are staged in `<user path>/Update/`. The uninstaller also removes
+`data/` and `assets/` whole, since updates add files its log doesn't list.
 
 **Beta** (`.github/workflows/beta.yml`) publishes a pre-release of `dev` every Friday, when
 `dev` has commits since the last `rust-v` tag. It is versioned as a pre-release of the next

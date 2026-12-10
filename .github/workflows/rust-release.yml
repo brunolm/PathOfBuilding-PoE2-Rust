@@ -1,8 +1,8 @@
 name: Rust release
 run-name: ${{ github.event_name == 'push' && format('Release {0}', github.ref_name) || 'Rust release (dry run)' }}
 
-# Builds the standalone folder (`cargo xtask dist`) and publishes the GitHub release installed
-# copies update from, for:
+# Builds the standalone folder (`cargo xtask dist`) and its installer (tools/installer) and
+# publishes the GitHub release installed copies update from, for:
 # - a pushed `rust-v<version>` tag (tools/release.ps1);
 # - the "Release" and "Beta" workflows, which create the tag and call this one, since a tag
 #   pushed with the workflow token does not start other workflows.
@@ -84,6 +84,15 @@ jobs:
           & $cli calc crates/pob-cli/tests/fixtures/support_only_group.xml --stat Life,TotalDPS
           if ($LASTEXITCODE) { throw "pob-cli calc failed on the packaged data" }
 
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE) { throw "installing Inno Setup failed" }
+          }
+          ./tools/installer/build.ps1
+
       - name: Publish the release
         if: env.TAG != ''
         shell: pwsh
@@ -91,7 +100,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $version = $env:TAG -replace '^rust-v'
-          $assets = Get-ChildItem target/dist -File | Where-Object Name -match '\.zip$|\.zip\.sha256$|^manifest-.*\.xml$'
+          $assets = Get-ChildItem target/dist -File | Where-Object Name -match '\.zip$|\.zip\.sha256$|^manifest-.*\.xml$|-Setup-.*\.exe$'
           $flags = @('--verify-tag', '--generate-notes', '--title', "Path of Building PoE2 (Rust) $version")
           if ($version -match '-') { $flags += '--prerelease' }
           gh release create $env:TAG @flags $assets.FullName
@@ -106,4 +115,5 @@ jobs:
             target/dist/*.zip
             target/dist/*.zip.sha256
             target/dist/manifest-*.xml
+            target/dist/PathOfBuilding-PoE2-Setup-*.exe
           retention-days: 7
