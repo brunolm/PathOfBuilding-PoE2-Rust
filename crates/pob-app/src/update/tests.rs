@@ -13,11 +13,12 @@ use super::release::{newest_update, version_key};
 use super::{Outcome, RELEASES_URL, UpdateButton, UpdateChecker, check};
 
 const RELEASES: &str = r#"[
-  {"tag_name": "v9.1.0-beta", "name": "Beta", "body": "beta notes", "html_url": "https://example.invalid/r/v9.1.0-beta", "draft": false, "prerelease": true, "published_at": "2026-12-01T10:00:00Z"},
-  {"tag_name": "v9.2.0", "name": "Draft", "body": "", "html_url": "https://example.invalid/r/draft", "draft": true, "prerelease": false},
-  {"tag_name": "v9.0.1", "name": "Fixes", "body": "--- Fixed ---\n* Something", "html_url": "https://example.invalid/r/v9.0.1", "draft": false, "prerelease": false, "published_at": "2026-11-20T08:30:00Z",
+  {"tag_name": "rust-v9.1.0-beta", "name": "Beta", "body": "beta notes", "html_url": "https://example.invalid/r/rust-v9.1.0-beta", "draft": false, "prerelease": true, "published_at": "2026-12-01T10:00:00Z"},
+  {"tag_name": "rust-v9.2.0", "name": "Draft", "body": "", "html_url": "https://example.invalid/r/draft", "draft": true, "prerelease": false},
+  {"tag_name": "v99.0.0", "name": "Lua release", "body": "", "html_url": "https://example.invalid/r/v99.0.0", "draft": false, "prerelease": false},
+  {"tag_name": "rust-v9.0.1", "name": "Fixes", "body": "--- Fixed ---\n* Something", "html_url": "https://example.invalid/r/rust-v9.0.1", "draft": false, "prerelease": false, "published_at": "2026-11-20T08:30:00Z",
    "assets": [{"name": "notes.txt", "browser_download_url": "https://example.invalid/d/notes.txt"}]},
-  {"tag_name": "v0.0.1", "name": null, "body": null, "html_url": "https://example.invalid/r/v0.0.1", "draft": false, "prerelease": false}
+  {"tag_name": "rust-v0.0.1", "name": null, "body": null, "html_url": "https://example.invalid/r/rust-v0.0.1", "draft": false, "prerelease": false}
 ]"#;
 
 /// Serves fixed bodies by URL and records the URLs asked for. A gated URL waits for a
@@ -52,7 +53,7 @@ impl Fetch for FakeGitHub {
 fn picks_the_newest_stable_release_unless_beta() {
     let stable = newest_update(RELEASES, "0.1.0", false).unwrap().expect("an update");
     assert_eq!((stable.version.as_str(), stable.name.as_str(), stable.date.as_str()), ("9.0.1", "Fixes", "2026/11/20"));
-    assert_eq!(stable.url, "https://example.invalid/r/v9.0.1");
+    assert_eq!(stable.url, "https://example.invalid/r/rust-v9.0.1", "releases not tagged rust-v are not updates");
     assert_eq!(stable.notes, "--- Fixed ---\n* Something");
     assert_eq!(stable.asset_url("notes.txt").as_deref(), Some("https://example.invalid/d/notes.txt"));
     assert_eq!(stable.asset_url("missing.zip"), None);

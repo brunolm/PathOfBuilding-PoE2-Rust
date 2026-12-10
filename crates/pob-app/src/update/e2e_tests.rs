@@ -52,7 +52,7 @@ fn release(name: &str) -> (Release, FakeGitHub) {
         {"name": pob_update::manifest_name(&pob_update::platform()), "browser_download_url": MANIFEST_URL},
         {"name": pob_update::package_name(&pob_update::platform()), "browser_download_url": ZIP_URL},
     ]);
-    let releases = serde_json::json!([{"tag_name": "v99.0.0", "name": "In-place updates", "body": "* In-place updates", "html_url": "https://example.invalid/r/v99.0.0", "assets": assets}]);
+    let releases = serde_json::json!([{"tag_name": "rust-v99.0.0", "name": "In-place updates", "body": "* In-place updates", "html_url": "https://example.invalid/r/rust-v99.0.0", "assets": assets}]);
     let mut fake = FakeGitHub::serving(RELEASES_URL, &releases.to_string());
     fake.bodies.insert(MANIFEST_URL.into(), fs::read(&published.manifest).unwrap());
     fake.bodies.insert(ZIP_URL.into(), fs::read(&published.zip).unwrap());

@@ -70,7 +70,8 @@ A release folder updates itself in place from the project's GitHub releases
 
 The manifests keep Lua's `<PoBVersion>` layout: `<Version number platform>`, `<Source>` and
 one `<File name sha1>` per file, paths relative to the folder. The version is the workspace
-version, so a release is tagged `v<workspace version>` after bumping it in `Cargo.toml`.
+version, and a release is tagged `rust-v<workspace version>`: the repository also carries the
+Lua PoB's `v<version>` tags, and the app takes only `rust-v` releases as updates.
 
 The app finds the newest release newer than its own version (pre-releases with the
 beta-test option), downloads its `manifest-<platform>.xml` and compares it with the
@@ -93,3 +94,24 @@ trade data of a standalone folder stay. A folder without `manifest.xml` (an olde
 executables of a cargo build folder) and a release without the manifest asset get the
 release page instead. A repository checkout (the repository fallback above) never checks
 for updates.
+
+## Publishing a release
+
+```powershell
+.\tools\release.ps1 0.2.0 -DryRun   # checks the version, the tag and the working tree
+.\tools\release.ps1 0.2.0           # bumps Cargo.toml/Cargo.lock, commits, tags rust-v0.2.0, pushes
+.\tools\release.ps1 0.3.0-beta.1    # a pre-release, offered only with the beta-test option
+```
+
+The pushed tag starts the "Rust release" workflow (`.github/workflows/rust-release.yml`) on a
+Windows runner. It checks the tag against the workspace version, runs `cargo xtask dist`,
+calculates a build with the packaged `pob-cli` with `POB_NO_DEV_FALLBACK=1`, and publishes the
+release with the three assets above and notes generated from the commits since the last
+release. A version with a pre-release suffix is published as a GitHub pre-release.
+
+The runner checks the repository out with `core.autocrlf=false`, so the files in the folder
+match the repository byte for byte and an update only rewrites files that actually changed.
+Running the workflow by hand (Actions, "Run workflow") builds the same assets without
+publishing and keeps them as a workflow artifact for 7 days.
+
+Installed copies check for updates at start-up and every 12 hours, and Ctrl+U checks at once.

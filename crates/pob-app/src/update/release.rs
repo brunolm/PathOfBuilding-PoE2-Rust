@@ -48,6 +48,10 @@ struct ApiRelease {
     assets: Vec<Asset>,
 }
 
+/// The tag prefix of the app's releases. The repository also carries the Lua PoB's `v<version>`
+/// tags, whose numbers overlap the app's; releases tagged any other way are not updates.
+const TAG_PREFIX: &str = "rust-v";
+
 /// The newest release newer than `current` in a `/releases` response; pre-releases count
 /// only for beta testers. `None` when this build is up to date.
 pub fn newest_update(body: &str, current: &str, include_prereleases: bool) -> Result<Option<Release>> {
@@ -56,11 +60,11 @@ pub fn newest_update(body: &str, current: &str, include_prereleases: bool) -> Re
     let newest = releases
         .into_iter()
         .filter(|r| !r.draft && (include_prereleases || !r.prerelease))
-        .map(|r| (version_key(&r.tag_name), r))
-        .filter(|(key, _)| *key > current)
-        .max_by(|(a, _), (b, _)| a.cmp(b));
-    Ok(newest.map(|(_, r)| {
-        let version = r.tag_name.trim_start_matches(['v', 'V']).to_string();
+        .filter_map(|r| Some((r.tag_name.strip_prefix(TAG_PREFIX)?.to_string(), r)))
+        .map(|(version, r)| (version_key(&version), version, r))
+        .filter(|(key, _, _)| *key > current)
+        .max_by(|(a, _, _), (b, _, _)| a.cmp(b));
+    Ok(newest.map(|(_, version, r)| {
         let date = r.published_at.as_deref().and_then(|d| d.get(..10)).map(|d| d.replace('-', "/")).unwrap_or_default();
         let name = r.name.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| version.clone());
         Release { name, version, date, notes: r.body.unwrap_or_default(), url: r.html_url, assets: r.assets }

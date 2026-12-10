@@ -1,0 +1,89 @@
+name: Rust release
+run-name: ${{ github.event_name == 'push' && format('Release {0}', github.ref_name) || 'Rust release (dry run)' }}
+
+# Pushing a `rust-v<version>` tag (tools/release.ps1) builds the standalone folder
+# (`cargo xtask dist`) and publishes the GitHub release the app updates itself from. The
+# `rust-` prefix keeps these apart from the Lua PoB's `v<version>` tags. A tag with a
+# pre-release suffix (`rust-v0.2.0-beta.1`) publishes a pre-release, offered only to users who
+# opted into beta builds.
+# Running it by hand builds the same assets and keeps them as a workflow artifact instead.
+on:
+  push:
+    tags: ['rust-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rust-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: 0
+    steps:
+      # The release manifest holds each file's sha1, so the checkout must not depend on the
+      # runner's line-ending setting, or every release would rewrite every text file.
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: rust-release
+
+      - name: Check the tag matches the workspace version
+        if: github.event_name == 'push'
+        shell: pwsh
+        run: |
+          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages |
+            Where-Object name -eq 'pob-app' | Select-Object -ExpandProperty version
+          if ("rust-v$version" -ne '${{ github.ref_name }}') {
+            throw "Tag ${{ github.ref_name }} does not match the workspace version $version (Cargo.toml)"
+          }
+
+      - name: Build the release folder and update assets
+        run: cargo xtask dist
+
+      - name: Smoke test the packaged app
+        shell: pwsh
+        run: |
+          $env:POB_NO_DEV_FALLBACK = '1'
+          $cli = 'target/dist/PathOfBuilding-PoE2/pob-cli.exe'
+          & $cli paths
+          if ($LASTEXITCODE) { throw "pob-cli paths failed" }
+          & $cli calc crates/pob-cli/tests/fixtures/support_only_group.xml --stat Life,TotalDPS
+          if ($LASTEXITCODE) { throw "pob-cli calc failed on the packaged data" }
+
+      - name: Publish the release
+        if: github.event_name == 'push'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = '${{ github.ref_name }}'
+          $assets = Get-ChildItem target/dist -File | Where-Object Name -match '\.zip$|\.zip\.sha256$|^manifest-.*\.xml$'
+          $version = $tag -replace '^rust-v'
+          $flags = @('--verify-tag', '--generate-notes', '--title', "Path of Building PoE2 (Rust) $version")
+          if ($version -match '-') { $flags += '--prerelease' }
+          gh release create $tag @flags $assets.FullName
+          if ($LASTEXITCODE) { throw "gh release create failed" }
+
+      - name: Keep the assets (dry run)
+        if: github.event_name != 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-release-assets
+          path: |
+            target/dist/*.zip
+            target/dist/*.zip.sha256
+            target/dist/manifest-*.xml
+          retention-days: 7
