@@ -51,3 +51,4 @@ runtime/SimpleGraphic/Screenshots
 .emmyrc.json
 .luarc.json
 target/
+__pycache__/
