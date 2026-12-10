@@ -97,21 +97,37 @@ for updates.
 
 ## Publishing a release
 
+From the Actions tab, run **Release** with the version (`0.2.0`, or `0.3.0-beta.1` for a
+pre-release). Or locally:
+
 ```powershell
 .\tools\release.ps1 0.2.0 -DryRun   # checks the version, the tag and the working tree
-.\tools\release.ps1 0.2.0           # bumps Cargo.toml/Cargo.lock, commits, tags rust-v0.2.0, pushes
-.\tools\release.ps1 0.3.0-beta.1    # a pre-release, offered only with the beta-test option
+.\tools\release.ps1 0.2.0           # sets the version, commits, tags rust-v0.2.0, pushes
 ```
 
-The pushed tag starts the "Rust release" workflow (`.github/workflows/rust-release.yml`) on a
-Windows runner. It checks the tag against the workspace version, runs `cargo xtask dist`,
-calculates a build with the packaged `pob-cli` with `POB_NO_DEV_FALLBACK=1`, and publishes the
-release with the three assets above and notes generated from the commits since the last
-release. A version with a pre-release suffix is published as a GitHub pre-release.
+Both set the workspace version (`tools/set-version.ps1`), commit "Release <version>" to `dev`
+and tag it `rust-v<version>`. The tag is built and published by **Rust release**
+(`.github/workflows/rust-release.yml`) on a Windows runner: it checks the tag against the
+version, runs `cargo xtask dist`, calculates a build with the packaged `pob-cli` with
+`POB_NO_DEV_FALLBACK=1`, and publishes the release with the three assets above and notes
+generated from the merged pull requests (`.github/release.yml`). A version with a
+pre-release suffix is published as a GitHub pre-release.
+
+**Beta** (`.github/workflows/beta.yml`) publishes a pre-release of `dev` every Friday, when
+`dev` has commits since the last `rust-v` tag. It is versioned as a pre-release of the next
+patch (`0.2.0` gives `0.2.1-beta.<yyyyMMddHHmm>`), set only for the build, so the next stable
+release supersedes it. Only users with "Opt-in to weekly beta test builds" are offered it.
 
 The runner checks the repository out with `core.autocrlf=false`, so the files in the folder
 match the repository byte for byte and an update only rewrites files that actually changed.
-Running the workflow by hand (Actions, "Run workflow") builds the same assets without
-publishing and keeps them as a workflow artifact for 7 days.
+Running **Rust release** by hand builds the same assets without publishing and keeps them as
+a workflow artifact for 7 days.
 
 Installed copies check for updates at start-up and every 12 hours, and Ctrl+U checks at once.
+
+## Continuous integration
+
+**Run Tests** (`.github/workflows/test.yml`) runs on every push and pull request to `dev`:
+the workspace tests in four parallel jobs on Windows (the parity tests load the Lua through
+`runtime/lua51.dll`), with compiler warnings as errors. A check fails when a workspace package
+is missing from the job list.

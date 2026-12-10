@@ -2,10 +2,11 @@
 .SYNOPSIS
   Publishes a release of the Rust app: bumps the version, commits, tags and pushes.
 .DESCRIPTION
-  Sets the workspace version in Cargo.toml (and Cargo.lock), commits it as "Release <version>",
+  Sets the workspace version (tools/set-version.ps1), commits it as "Release <version>",
   tags it rust-v<version> and pushes the branch and the tag. The tag starts the "Rust release"
   workflow (.github/workflows/rust-release.yml), which builds the standalone folder and
-  publishes the GitHub release installed copies update from.
+  publishes the GitHub release installed copies update from. The "Release" workflow does the
+  same from the Actions tab.
 
   A version with a pre-release suffix (0.2.0-beta.1) is published as a pre-release, which only
   users with "Opt-in to weekly beta test builds" are offered.
@@ -48,12 +49,8 @@ if ($upstream -and (git -C $repo rev-list --count "HEAD..$upstream") -ne '0') {
     throw "$branch is behind $upstream; pull first"
 }
 
-$cargoToml = Join-Path $repo 'Cargo.toml'
-$text = [IO.File]::ReadAllText($cargoToml)
-$pattern = '(?ms)(^\[workspace\.package\].*?^version\s*=\s*")([^"]+)(")'
-$match = [regex]::Match($text, $pattern)
-if (-not $match.Success) { throw 'No version in [workspace.package] of Cargo.toml' }
-$current = $match.Groups[2].Value
+$current = (cargo metadata --no-deps --format-version 1 --manifest-path (Join-Path $repo 'Cargo.toml') | ConvertFrom-Json).packages |
+    Where-Object name -eq 'pob-app' | Select-Object -ExpandProperty version
 if ($current -eq $Version) { throw "The workspace version is already $Version" }
 
 Write-Host "Release $current -> $Version on $branch, tag $tag, push to $Remote"
@@ -62,9 +59,7 @@ if ($DryRun) {
     exit 0
 }
 
-[IO.File]::WriteAllText($cargoToml, [regex]::Replace($text, $pattern, "`${1}$Version`${3}", 1))
-cargo update --workspace --offline --quiet --manifest-path $cargoToml
-if ($LASTEXITCODE) { throw 'cargo update failed' }
+& (Join-Path $PSScriptRoot 'set-version.ps1') $Version | Out-Null
 
 Invoke-Git add Cargo.toml Cargo.lock
 Invoke-Git commit --quiet -m "Release $Version"

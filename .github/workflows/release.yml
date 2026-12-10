@@ -1,47 +1,50 @@
-name: Release next version
-run-name: Release version ${{ inputs.releaseVersion }}
+name: Release
+run-name: Release ${{ inputs.version }}
+
+# The Actions-tab equivalent of tools/release.ps1: sets the version on dev, commits, tags
+# rust-v<version> and builds and publishes the release.
 on:
   workflow_dispatch:
-      inputs:
-          releaseVersion:
-              description: 'Version number to use for this release'
-              required: true
-              default: '0.x.x'
-          releaseNoteUrl:
-              description: 'Enter the location of edited release notes to use'
-              required: false
-jobs:
-  release:
-    runs-on: ubuntu-latest
-    steps:
-            - name: Checkout
-              uses: actions/checkout@v3
-              with:
-                ref: 'dev'
-            - name: Generate Release notes
-              if: ${{ github.event.inputs.releaseNoteUrl == '' }}
-              run: >
-                echo "${{ secrets.GITHUB_TOKEN }}" | gh auth login --with-token;
-                gh release view $(basename $(gh release create v${{ github.event.inputs.releaseVersion }} --title "Release ${{ github.event.inputs.releaseVersion }}" --draft --generate-notes)) > temp_change.md
-            - name: Use existing Release notes
-              if: ${{ github.event.inputs.releaseNoteUrl != '' }}
-              run: >
-                echo "${{ secrets.GITHUB_TOKEN }}" | gh auth login --with-token;
-                gh release view $(basename ${{ github.event.inputs.releaseNoteUrl }}) > temp_change.md
-            - name: Tweak changelogs
-              run: |
-                # Remove carriage returns to be able to run the script
-                sed -i 's/\r$//' .github/tweak_changelogs.sh
-                chmod +x .github/tweak_changelogs.sh
-                .github/tweak_changelogs.sh "v${{ github.event.inputs.releaseVersion }}"
-            - name: Create Pull Request
-              uses: peter-evans/create-pull-request@v5
-              with:
-                  draft: true
-                  title: Release ${{ github.event.inputs.releaseVersion }}
-                  branch: release-${{ github.event.inputs.releaseVersion }}
-                  body: |
-                      Draft release of ${{ github.event.inputs.releaseVersion }}.
+    inputs:
+      version:
+        description: 'Version to release (0.2.0, or 0.2.0-beta.1 for a pre-release)'
+        required: true
 
-                      Edits will be made as necessary to prepare the codebase for release.
-                  commit-message: 'Prepare release ${{ github.event.inputs.releaseVersion }}'
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+
+      - name: Set the version, commit and tag
+        id: tag
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          $tag = "rust-v$env:VERSION"
+          git fetch --quiet --tags origin
+          if (git tag --list $tag) { throw "Tag $tag already exists" }
+          $previous = ./tools/set-version.ps1 $env:VERSION
+          if ($previous -eq $env:VERSION) { throw "The workspace version is already $env:VERSION" }
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add Cargo.toml Cargo.lock
+          git commit --quiet -m "Release $env:VERSION"
+          git tag -a $tag -m "Release $env:VERSION"
+          git push --quiet origin HEAD:dev $tag
+          if ($LASTEXITCODE) { throw 'git push failed' }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+
+  release:
+    needs: tag
+    uses: ./.github/workflows/rust-release.yml
+    with:
+      tag: ${{ needs.tag.outputs.tag }}

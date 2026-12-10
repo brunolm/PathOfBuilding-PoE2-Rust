@@ -1,22 +1,35 @@
 name: Rust release
 run-name: ${{ github.event_name == 'push' && format('Release {0}', github.ref_name) || 'Rust release (dry run)' }}
 
-# Pushing a `rust-v<version>` tag (tools/release.ps1) builds the standalone folder
-# (`cargo xtask dist`) and publishes the GitHub release the app updates itself from. The
-# `rust-` prefix keeps these apart from the Lua PoB's `v<version>` tags. A tag with a
-# pre-release suffix (`rust-v0.2.0-beta.1`) publishes a pre-release, offered only to users who
-# opted into beta builds.
-# Running it by hand builds the same assets and keeps them as a workflow artifact instead.
+# Builds the standalone folder (`cargo xtask dist`) and publishes the GitHub release installed
+# copies update from, for:
+# - a pushed `rust-v<version>` tag (tools/release.ps1);
+# - the "Release" and "Beta" workflows, which create the tag and call this one, since a tag
+#   pushed with the workflow token does not start other workflows.
+# The `rust-` prefix keeps these apart from the Lua PoB's `v<version>` tags. A version with a
+# pre-release suffix (`0.2.0-beta.1`) publishes a pre-release, offered only to users who opted
+# into beta builds. Run by hand, it builds the same assets and keeps them as an artifact.
 on:
   push:
     tags: ['rust-v*']
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        description: 'The rust-v<version> tag to build and publish'
+        required: true
+        type: string
+      set-version:
+        description: 'Build as this version instead of the committed one (betas)'
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: write
 
 concurrency:
-  group: rust-release-${{ github.ref }}
+  group: rust-release-${{ inputs.tag || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -26,6 +39,7 @@ jobs:
     env:
       CARGO_TERM_COLOR: always
       CARGO_INCREMENTAL: 0
+      TAG: ${{ inputs.tag || (github.event_name == 'push' && github.ref_name) || '' }}
     steps:
       # The release manifest holds each file's sha1, so the checkout must not depend on the
       # runner's line-ending setting, or every release would rewrite every text file.
@@ -33,6 +47,8 @@ jobs:
         run: git config --global core.autocrlf false
 
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG || github.ref }}
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -40,14 +56,19 @@ jobs:
         with:
           shared-key: rust-release
 
-      - name: Check the tag matches the workspace version
-        if: github.event_name == 'push'
+      - name: Set the build version
+        if: inputs.set-version
+        shell: pwsh
+        run: ./tools/set-version.ps1 '${{ inputs.set-version }}'
+
+      - name: Check the tag matches the version
+        if: env.TAG != ''
         shell: pwsh
         run: |
           $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages |
             Where-Object name -eq 'pob-app' | Select-Object -ExpandProperty version
-          if ("rust-v$version" -ne '${{ github.ref_name }}') {
-            throw "Tag ${{ github.ref_name }} does not match the workspace version $version (Cargo.toml)"
+          if ("rust-v$version" -ne $env:TAG) {
+            throw "Tag $env:TAG does not match the version $version"
           }
 
       - name: Build the release folder and update assets
@@ -64,21 +85,20 @@ jobs:
           if ($LASTEXITCODE) { throw "pob-cli calc failed on the packaged data" }
 
       - name: Publish the release
-        if: github.event_name == 'push'
+        if: env.TAG != ''
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = '${{ github.ref_name }}'
+          $version = $env:TAG -replace '^rust-v'
           $assets = Get-ChildItem target/dist -File | Where-Object Name -match '\.zip$|\.zip\.sha256$|^manifest-.*\.xml$'
-          $version = $tag -replace '^rust-v'
           $flags = @('--verify-tag', '--generate-notes', '--title', "Path of Building PoE2 (Rust) $version")
           if ($version -match '-') { $flags += '--prerelease' }
-          gh release create $tag @flags $assets.FullName
+          gh release create $env:TAG @flags $assets.FullName
           if ($LASTEXITCODE) { throw "gh release create failed" }
 
       - name: Keep the assets (dry run)
-        if: github.event_name != 'push'
+        if: env.TAG == ''
         uses: actions/upload-artifact@v4
         with:
           name: rust-release-assets
