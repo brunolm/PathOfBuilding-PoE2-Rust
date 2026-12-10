@@ -45,6 +45,12 @@ jobs:
         with:
           key: ${{ matrix.name }}
 
+      # Each test harness runs from its own folder, away from the lua51.dll copies the
+      # pob-oracle build script makes (crates/pob-oracle/build.rs).
+      - name: Put lua51.dll on PATH
+        shell: pwsh
+        run: Join-Path $env:GITHUB_WORKSPACE runtime >> $env:GITHUB_PATH
+
       - name: Build
         run: cargo test --release --no-run ${{ matrix.packages }}
 

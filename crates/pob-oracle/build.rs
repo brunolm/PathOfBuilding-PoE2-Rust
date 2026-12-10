@@ -25,9 +25,12 @@ fn main() {
     assert!(status.success(), "lib.exe failed");
     println!("cargo:rustc-link-search=native={}", out.display());
 
-    // OUT_DIR is target/<profile>/build/<pkg>/out; binaries and test harnesses live
-    // in target/<profile> and target/<profile>/deps and need the DLL beside them.
-    let profile_dir = out.ancestors().nth(3).unwrap();
+    // OUT_DIR sits under target/<profile>/build/ (build/<pkg>-<hash>/out, or with the newer
+    // build-dir layout build/<pkg>/<hash>/out). Binaries live in target/<profile> and, with
+    // the older layout, test harnesses in target/<profile>/deps; both need the DLL beside
+    // them. The newer layout runs each test harness from its own folder, so runs of those
+    // need runtime/ on PATH.
+    let profile_dir = out.ancestors().find(|dir| dir.file_name().is_some_and(|name| name == "build")).and_then(|build| build.parent()).expect("OUT_DIR under target/<profile>/build");
     for dir in [profile_dir.to_path_buf(), profile_dir.join("deps")] {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::copy(&dll, dir.join("lua51.dll")).unwrap();

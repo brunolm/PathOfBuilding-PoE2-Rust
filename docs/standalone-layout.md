@@ -131,3 +131,8 @@ Installed copies check for updates at start-up and every 12 hours, and Ctrl+U ch
 the workspace tests in four parallel jobs on Windows (the parity tests load the Lua through
 `runtime/lua51.dll`), with compiler warnings as errors. A check fails when a workspace package
 is missing from the job list.
+
+Newer cargo versions (the default build-dir layout of Rust 1.100) run each test harness from
+its own folder, away from the `lua51.dll` copies `crates/pob-oracle/build.rs` makes, so the
+job puts `runtime/` on `PATH`. Running the tests locally with such a toolchain needs the same:
+`$env:PATH = "$PWD\runtime;$env:PATH"`.
