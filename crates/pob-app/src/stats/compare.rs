@@ -56,7 +56,9 @@ fn compare_list(
         if name == "FullDPS" && compare.get(name).is_none() {
             diff = 0.0;
         }
-        if diff.abs() <= 0.001 {
+        // Written as the Lua's `diff > 0.001 or diff < -0.001`, which drops a NaN difference
+        // (an infinite stat on both sides, as Chaos Inoculation's chaos max hit).
+        if !(diff > 0.001 || diff < -0.001) {
             continue;
         }
         if let Some(cond) = stat.cond
@@ -93,4 +95,29 @@ fn compare_line(stat: &DisplayStat, diff: f64, new: f64, old: f64, node_count: O
         line.push_str(&per_point.unwrap_or_default());
     }
     line
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn output(pairs: &[(&str, f64)]) -> Table {
+        let mut table = Table::new();
+        for (key, value) in pairs {
+            table.map.insert((*key).to_string(), Value::Num(*value));
+        }
+        table
+    }
+
+    #[test]
+    fn skips_an_infinite_stat_on_both_sides() {
+        let flags = BTreeSet::new();
+        let fmt = NumberFormat::default();
+        let ctx = CompareContext { player_flags: &flags, minion_flags: None, fmt: &fmt };
+        let base = output(&[("ChaosMaximumHitTaken", f64::INFINITY), ("Life", 100.0)]);
+        let compare = output(&[("ChaosMaximumHitTaken", f64::INFINITY), ("Life", 150.0)]);
+        let lines = compare_lines(&ctx, &base, &compare, "header", None);
+        assert!(lines.iter().any(|l| l.contains("Life")), "{lines:?}");
+        assert!(!lines.iter().any(|l| l.contains("nan")), "{lines:?}");
+    }
 }
