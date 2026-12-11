@@ -5,7 +5,7 @@ members = ["crates/*", "game-tools/*"]
 [workspace.package]
 edition = "2024"
 license = "MIT"
-version = "0.25.0-beta.1"
+version = "0.25.0-beta.2"
 
 [workspace.dependencies]
 anyhow = "1"
