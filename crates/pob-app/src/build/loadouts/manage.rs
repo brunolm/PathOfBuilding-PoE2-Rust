@@ -267,7 +267,7 @@ pub(super) fn custom_loadout(state: &mut BuildState, name: &str, spec: Option<us
             item_sets::copy_set(&mut doc.items, id, name);
         }
         None => {
-            item_sets::new_set(&mut doc.items, name);
+            doc.items.new_item_set(None, name);
         }
     }
     match skill_set {
@@ -328,7 +328,7 @@ pub(super) fn new_loadout(state: &mut BuildState, name: &str) {
     state.sync_spec_to_doc();
     new_tree(state, name);
     let doc = &mut state.doc;
-    item_sets::new_set(&mut doc.items, name);
+    doc.items.new_item_set(None, name);
     doc.skills.new_skill_set(None, Some(name));
     doc.config.new_config_set(None, Some(name));
     activate(state, name);

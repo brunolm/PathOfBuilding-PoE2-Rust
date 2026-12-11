@@ -84,7 +84,7 @@ pub fn apply(edit: &mut Edit, action: Action) -> bool {
         }
         Action::SetActiveSet(id) => sets::set_active(&mut edit.build.doc.items, id),
         Action::NewSet(title) => {
-            let id = sets::new_set(&mut edit.build.doc.items, &title);
+            let id = edit.build.doc.items.new_item_set(None, &title);
             sets::set_active(&mut edit.build.doc.items, id);
         }
         Action::CopySet(source, title) => {
@@ -171,7 +171,7 @@ pub fn apply(edit: &mut Edit, action: Action) -> bool {
 /// `ItemSetListControl:ReceiveDrag` of a shared set: a new set holding copies of its items.
 fn add_shared_set(edit: &mut Edit, title: &str, slots: Vec<(String, String)>, index: usize) {
     let doc = &mut edit.build.doc.items;
-    let id = sets::new_set(doc, title);
+    let id = doc.new_item_set(None, title);
     doc.item_set_order.pop();
     doc.item_set_order.insert(index.min(doc.item_set_order.len()), id);
     for (slot, raw) in slots {

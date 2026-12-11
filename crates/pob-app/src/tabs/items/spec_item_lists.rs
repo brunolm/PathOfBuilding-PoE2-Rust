@@ -14,7 +14,6 @@ use super::display::{from_raw, show_stored};
 use super::env_flags;
 use super::list_ui::{ListState, filter_matches, unused_items};
 use super::model::{Model, set_set_slot};
-use super::sets;
 use super::slots::tree_socket_slots;
 use super::tooltip::TipContext;
 use crate::build::state::BuildState;
@@ -191,7 +190,7 @@ impl Lists {
         let ctx = item_context(&settings);
         let mut doc = BuildDocument::new();
         doc.items.item_sets.get_mut(&1).expect("the default set").title = "Boss".into();
-        sets::new_set(&mut doc.items, "Mapping");
+        doc.items.new_item_set(None, "Mapping");
         doc.tree.specs[0].title = Some("Boss".into());
         let mut mapping = doc.tree.specs[0].clone();
         mapping.title = Some("Mapping".into());

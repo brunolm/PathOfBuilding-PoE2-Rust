@@ -111,6 +111,21 @@ impl ItemSet {
 }
 
 impl ItemsSection {
+    /// `ItemsTab:NewItemSet(itemSetId, title)`: a set with every slot empty under `id`, or
+    /// the first free id.
+    pub fn new_item_set(&mut self, id: Option<u32>, title: &str) -> u32 {
+        let id = id.unwrap_or_else(|| {
+            let mut free = 1;
+            while self.item_sets.contains_key(&free) {
+                free += 1;
+            }
+            free
+        });
+        self.item_sets.insert(id, ItemSet::new(id, title));
+        self.item_set_order.push(id);
+        id
+    }
+
     pub fn active_item_set(&self) -> Option<&ItemSet> {
         self.item_sets.get(&self.active_item_set_id)
     }

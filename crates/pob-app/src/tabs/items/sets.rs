@@ -6,26 +6,6 @@ use pob_tree::{NodeType, PassiveSpec};
 
 use super::slots::{RUNE_SLOTS, equipment_slots, set_slot_item};
 
-/// `NewItemSet(nil, title)`: a set with every slot empty, under the first free id.
-pub fn new_set(doc: &mut ItemsSection, title: &str) -> u32 {
-    new_set_with_id(doc, None, title)
-}
-
-/// `ItemsTab:NewItemSet(itemSetId, title)`: a set with every slot empty under `id`, or
-/// the first free id.
-pub fn new_set_with_id(doc: &mut ItemsSection, id: Option<u32>, title: &str) -> u32 {
-    let id = id.unwrap_or_else(|| {
-        let mut free = 1;
-        while doc.item_sets.contains_key(&free) {
-            free += 1;
-        }
-        free
-    });
-    doc.item_sets.insert(id, ItemSet::new(id, title));
-    doc.item_set_order.push(id);
-    id
-}
-
 /// `CopyItemSet`: the copy takes id `#itemSets + 1`, the Lua length of the set table.
 pub fn copy_set(doc: &mut ItemsSection, source: u32, title: &str) -> Option<u32> {
     let mut set = doc.item_sets.get(&source)?.clone();

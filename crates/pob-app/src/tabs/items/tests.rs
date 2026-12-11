@@ -167,7 +167,7 @@ fn item_and_set_edits_save_like_lua() {
         model.add_item(&mut build.doc.items, &ctx, item, None, Some((&flags, Some(&spec.borrow()))));
     }
     let doc = &mut build.doc.items;
-    let second = sets::new_set(doc, "Second");
+    let second = doc.new_item_set(None, "Second");
     let copied = sets::copy_set(doc, 1, "Copied").unwrap();
     sets::set_active(doc, copied);
     let order = model.order(doc);

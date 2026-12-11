@@ -172,7 +172,7 @@ fn keeps_item_tooltips_for_socket_slots_without_note_buttons() {
 #[test]
 fn new_item_set_creates_a_new_item_set_with_specified_id() {
     let mut doc = ItemsSection::default();
-    assert_eq!(sets::new_set_with_id(&mut doc, Some(2), "New Item Set"), 2);
+    assert_eq!(doc.new_item_set(Some(2), "New Item Set"), 2);
     assert_eq!(doc.item_sets[&2].title, "New Item Set");
     assert_eq!(doc.item_sets[&2].id, 2);
 }
