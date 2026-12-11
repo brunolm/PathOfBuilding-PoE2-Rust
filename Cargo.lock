@@ -2391,7 +2391,7 @@ dependencies = [
 
 [[package]]
 name = "pob-app"
-version = "0.24.0"
+version = "0.25.0-beta.1"
 dependencies = [
  "anyhow",
  "bcdec_rs",
@@ -2422,7 +2422,7 @@ dependencies = [
 
 [[package]]
 name = "pob-build"
-version = "0.24.0"
+version = "0.25.0-beta.1"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -2439,7 +2439,7 @@ dependencies = [
 
 [[package]]
 name = "pob-calc"
-version = "0.24.0"
+version = "0.25.0-beta.1"
 dependencies = [
  "pob-core",
  "pob-data",
@@ -2452,7 +2452,7 @@ dependencies = [
 
 [[package]]
 name = "pob-cli"
-version = "0.24.0"
+version = "0.25.0-beta.1"
 dependencies = [
  "anyhow",
  "pob-build",
@@ -2466,7 +2466,7 @@ dependencies = [
 
 [[package]]
 name = "pob-compare"
-version = "0.24.0"
+version = "0.25.0-beta.1"
 dependencies = [
  "anyhow",
  "pob-oracle",
@@ -2475,7 +2475,7 @@ dependencies = [
 
 [[package]]
 name = "pob-core"
-version = "0.24.0"
+version = "0.25.0-beta.1"
 dependencies = [
  "pob-lua-pattern",
  "pob-oracle",
@@ -2485,7 +2485,7 @@ dependencies = [
 
 [[package]]
 name = "pob-data"
-version = "0.24.0"
+version = "0.25.0-beta.1"
 dependencies = [
  "anyhow",
  "pob-core",
@@ -2497,7 +2497,7 @@ dependencies = [
 
 [[package]]
 name = "pob-engine"
-version = "0.24.0"
+version = "0.25.0-beta.1"
 dependencies = [
  "anyhow",
  "pob-build",
@@ -2514,7 +2514,7 @@ dependencies = [
 
 [[package]]
 name = "pob-export"
-version = "0.24.0"
+version = "0.25.0-beta.1"
 dependencies = [
  "anyhow",
  "bcdec_rs",
@@ -2533,7 +2533,7 @@ dependencies = [
 
 [[package]]
 name = "pob-items"
-version = "0.24.0"
+version = "0.25.0-beta.1"
 dependencies = [
  "pob-calc",
  "pob-core",
@@ -2546,14 +2546,14 @@ dependencies = [
 
 [[package]]
 name = "pob-lua-pattern"
-version = "0.24.0"
+version = "0.25.0-beta.1"
 dependencies = [
  "pob-oracle",
 ]
 
 [[package]]
 name = "pob-modparser"
-version = "0.24.0"
+version = "0.25.0-beta.1"
 dependencies = [
  "pob-core",
  "pob-data",
@@ -2564,7 +2564,7 @@ dependencies = [
 
 [[package]]
 name = "pob-oracle"
-version = "0.24.0"
+version = "0.25.0-beta.1"
 dependencies = [
  "anyhow",
  "cc",
@@ -2574,7 +2574,7 @@ dependencies = [
 
 [[package]]
 name = "pob-trade"
-version = "0.24.0"
+version = "0.25.0-beta.1"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -2594,7 +2594,7 @@ dependencies = [
 
 [[package]]
 name = "pob-tree"
-version = "0.24.0"
+version = "0.25.0-beta.1"
 dependencies = [
  "anyhow",
  "pob-core",
@@ -2608,7 +2608,7 @@ dependencies = [
 
 [[package]]
 name = "pob-update"
-version = "0.24.0"
+version = "0.25.0-beta.1"
 dependencies = [
  "anyhow",
  "flate2",
@@ -4621,7 +4621,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "0.24.0"
+version = "0.25.0-beta.1"
 dependencies = [
  "anyhow",
  "pob-update",
