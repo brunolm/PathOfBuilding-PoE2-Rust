@@ -118,6 +118,11 @@ pub(super) fn rows(r: &mut Vec<ConfigOption>) {
             .apply(|_, a| {
                 a.player("Condition:Surrounded", T::Flag, true, "Config", [tag!(Condition, var = "Combat")]);
             }),
+        check("conditionOpeningBlow", "Is the hit an Opening Blow?")
+            .if_cond("OpeningBlow")
+            .apply(|_, a| {
+                a.player("Condition:OpeningBlow", T::Flag, true, "Config", [tag!(Condition, var = "Combat")]);
+            }),
         check("conditionHitRecently", "Have you Hit Recently?")
             .if_cond("HitRecently")
             .tooltip("You will automatically be considered to have Hit Recently if your main skill Hits and is self-cast,\nbut you can use this option to force it if necessary.")
@@ -425,6 +430,21 @@ pub(super) fn rows(r: &mut Vec<ConfigOption>) {
             .if_cond("InDodgeRoll")
             .apply(|_, a| {
                 a.player("Condition:InDodgeRoll", T::Flag, true, "Config", [tag!(Condition, var = "Combat"), tag!(Condition, var = "CannotDodgeRoll", neg = true)]);
+            }),
+        check("conditionInStealth", "Are you in Stealth?")
+            .if_cond("InStealth")
+            .apply(|_, a| {
+                a.player("Condition:InStealth", T::Flag, true, "Config", [tag!(Condition, var = "Combat")]);
+            }),
+        check("conditionStealthBrokenRecently", "Has Stealth broken Recently?")
+            .if_cond("StealthBrokenRecently")
+            .apply(|_, a| {
+                a.player("Condition:StealthBrokenRecently", T::Flag, true, "Config", [tag!(Condition, var = "Combat")]);
+            }),
+        check("conditionReadied", "Are you Readied?")
+            .if_cond("Readied")
+            .apply(|_, a| {
+                a.player("Condition:Readied", T::Flag, true, "Config", [tag!(Condition, var = "Combat")]);
             }),
         check("conditionBeenHitRecently", "Have you been Hit Recently?")
             .if_cond("BeenHitRecently")

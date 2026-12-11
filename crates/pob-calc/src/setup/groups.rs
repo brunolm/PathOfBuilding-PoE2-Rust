@@ -12,7 +12,8 @@ use crate::model::env::ExplodeSource;
 use crate::model::{Env, GemExplodeSource, GemInstance, GemRef, GrantedSkill, GroupRef, ItemRef, Override, SocketGroup, TableExt};
 use crate::mod_store::StoreRef;
 
-const DEFAULT_ATTACK_SLOTS: [(&str, &str); 2] = [("Weapon 1", "Weapon 2"), ("Weapon 1 Swap", "Weapon 2 Swap")];
+const DEFAULT_ATTACK_SLOTS: [(&str, &str); 3] =
+    [("Weapon 1", "Weapon 2"), ("Weapon 1 Swap", "Weapon 2 Swap"), ("Weapon 1 Set 3", "Weapon 2 Set 3")];
 const THORNS_STATS: [&str; 10] =
     ["PhysicalMin", "PhysicalMax", "FireMin", "FireMax", "ColdMin", "ColdMax", "LightningMin", "LightningMax", "ChaosMin", "ChaosMax"];
 
@@ -77,7 +78,8 @@ struct SyncState {
 fn add_default_attacks(env: &Env) {
     let data = pob_data::global();
     let items_tab = &env.build.items_tab;
-    for (main_slot, off_slot) in DEFAULT_ATTACK_SLOTS {
+    let weapon_set_count = usize::from(items_tab.weapon_set_count(Some(&env.mod_db)));
+    for (main_slot, off_slot) in DEFAULT_ATTACK_SLOTS.into_iter().take(weapon_set_count) {
         let main_class = melee_skill_class(items_tab.slot_item(main_slot).as_ref());
         let off_class = melee_skill_class(items_tab.slot_item(off_slot).as_ref());
         let game_ids = data.character_melee_skills.get(main_class).get(off_class);
@@ -196,7 +198,11 @@ fn find_matching_groups(env: &Env, state: &SyncState, skill: &GrantedSkill) -> (
         }
         let default_attack = skill.source.as_deref() == Some("Default Attack");
         let slot_set = skill.slot_name.as_deref().and_then(|s| build.items_tab.slot(s)).and_then(|s| s.weapon_set);
-        let set_matches = !default_attack || (g.set1 && g.set2) || Some(build.socket_group_weapon_set(Some(&g))) == slot_set;
+        // Lua counts the sets of the previous MAIN pass's modDB, which is this pass's
+        // once the build is recalculated.
+        let set_matches = !default_attack
+            || build.is_socket_group_in_all_weapon_sets(&g, Some(&env.mod_db))
+            || Some(build.socket_group_weapon_set(Some(&g))) == slot_set;
         if !set_matches {
             continue;
         }
@@ -469,7 +475,7 @@ fn cache_group_state(env: &Env, group: &SocketGroup) -> Option<GroupRef> {
         || !group.enabled
         || group.include_in_full_dps
         || group.group_count.is_some_and(|c| c != 1.0)
-        || (source_slot.is_none_or(|s| s.weapon_set.is_none()) && (!group.set1 || !group.set2))
+        || (source_slot.is_none_or(|s| s.weapon_set.is_none()) && (!group.set1 || !group.set2 || !group.set3))
         || group.main_active_skill.is_some_and(|m| m != 1.0)
         || group.main_active_skill_calcs.is_some_and(|m| m != 1.0);
     if !customized {
@@ -493,6 +499,7 @@ fn cache_group_state(env: &Env, group: &SocketGroup) -> Option<GroupRef> {
         group_count: group.group_count,
         set1: group.set1,
         set2: group.set2,
+        set3: group.set3,
         main_active_skill: group.main_active_skill,
         main_active_skill_calcs: group.main_active_skill_calcs,
         gem_list,

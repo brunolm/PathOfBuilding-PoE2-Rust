@@ -5,7 +5,7 @@ use std::sync::Arc;
 use pob_core::Mod;
 
 use super::PassiveSpec;
-use crate::node::{NodeContent, NodeId};
+use crate::node::{NodeContent, NodeId, NodeOption};
 use crate::stats::{add_or_replace_from_string, process_stats};
 
 const MASTERY_REMINDER: &str = "Tip: Right click to select a different effect";
@@ -17,17 +17,78 @@ impl PassiveSpec {
     }
 
     /// `PassiveSpec:SwitchAttributeNode`: records the attribute variant (1 = Str, 2 = Dex,
-    /// 3 = Int) to apply to an attribute node.
+    /// 3 = Int, then the unlockable ones) to apply to an attribute node. Ignored while the
+    /// option is still locked.
     pub fn switch_attribute_node(&mut self, id: NodeId, attribute_index: usize) {
         let Some(tree_node) = self.tree.nodes.get(&id).cloned() else { return };
         if !tree_node.is_attribute {
             return;
         }
         let Some(option) = tree_node.options.attribute(attribute_index) else { return };
+        if !self.option_unlocked(option) {
+            return;
+        }
         let mut content = tree_node.content.clone();
         content.replace_with(&option.content);
         process_stats(&mut content, tree_node.node_type, &id.to_string(), self.ctx.parser.as_ref(), 1);
         self.hash_overrides.insert(id, content);
+    }
+
+    /// `PassiveSpec:GetAttributeIndexForNodeId`: the 1-based index of the attribute option
+    /// named `attribute_name`, or 0.
+    pub fn get_attribute_index_for_node_id(&self, id: NodeId, attribute_name: &str) -> usize {
+        let Some(options) = self.attribute_options(id) else { return 0 };
+        options.iter().position(|o| o.content.dn == attribute_name).map_or(0, |i| i + 1)
+    }
+
+    /// `PassiveSpec:GetUnlockedAttributeListForNodeId`: the names of the attribute options
+    /// currently available.
+    pub fn get_unlocked_attribute_list_for_node_id(&self, id: NodeId) -> Vec<String> {
+        let Some(options) = self.attribute_options(id) else { return Vec::new() };
+        options.iter().filter(|o| self.option_unlocked(o)).map(|o| o.content.dn.clone()).collect()
+    }
+
+    /// `PassiveSpec:IsUnlockedAttributeForNodeId`.
+    pub fn is_unlocked_attribute_for_node_id(&self, id: NodeId, attribute_name: &str) -> bool {
+        let Some(options) = self.attribute_options(id) else { return false };
+        options.iter().find(|o| o.content.dn == attribute_name).is_some_and(|o| self.option_unlocked(o))
+    }
+
+    /// `PassiveSpec:GetNextAttributeIndexForNodeId`: the 1-based index of the first available
+    /// option after `current_attribute_name`, wrapping to 1.
+    pub fn get_next_attribute_index_for_node_id(&self, id: NodeId, current_attribute_name: &str) -> usize {
+        let Some(options) = self.attribute_options(id) else { return 1 };
+        let Some(current) = options.iter().position(|o| o.content.dn == current_attribute_name) else { return 1 };
+        options.iter().enumerate().skip(current + 1).find(|(_, o)| self.option_unlocked(o)).map_or(1, |(i, _)| i + 1)
+    }
+
+    /// `PassiveSpec:SwitchVariantNode`: picks the option of a multiple choice variant node
+    /// whose skill override is `effect_id`. False when the node has no such option.
+    pub fn switch_variant_node(&mut self, id: NodeId, effect_id: u32) -> bool {
+        let Some(tree_node) = self.tree.nodes.get(&id).cloned() else { return false };
+        if !tree_node.is_multiple_choice_variant {
+            return false;
+        }
+        let Some(option) = tree_node.options.list().iter().find(|o| o.effect_id == Some(effect_id)) else { return false };
+        let mut content = tree_node.content.clone();
+        content.replace_with(&option.content);
+        content.variant_effect_id = Some(effect_id);
+        if self.nodes.contains_key(&id) {
+            self.replace_node(id, &content);
+        }
+        self.hash_overrides.insert(id, content);
+        true
+    }
+
+    /// The options of the tree's attribute node `id`.
+    fn attribute_options(&self, id: NodeId) -> Option<&[NodeOption]> {
+        let node = self.tree.nodes.get(&id).filter(|n| n.is_attribute)?;
+        Some(node.options.list())
+    }
+
+    /// An option without `unlockedBy` is always available; otherwise one of those nodes must be allocated.
+    fn option_unlocked(&self, option: &NodeOption) -> bool {
+        option.unlocked_by.is_empty() || option.unlocked_by.iter().any(|id| self.alloc_nodes.contains(id))
     }
 
     /// `PassiveSpec:AddMasteryEffectOptionsToNode`: shows every available effect on an unselected mastery.

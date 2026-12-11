@@ -12,6 +12,7 @@ spec_harness::spec_cases! { "TestSkills_spec.lua";
     flame_breath_attack_speed_scales_dps_and_is_not_capped_by_its_channel_cooldown: "TestSkills Flame Breath attack speed scales DPS and is not capped by its channel cooldown",
     flame_wall_projectile_buff: "TestSkills Flame Wall Projectile Buff",
     fractional_skill_count_scales_full_dps: "TestSkills Fractional skill count scales Full DPS",
+    inspiring_ally_does_not_tag_the_player_s_skill_as_creating_a_companion: "TestSkills Inspiring Ally does not tag the player's skill as creating a companion",
     inspiring_ally_only_mirrors_companion_damage_not_generic_minion_damage: "TestSkills Inspiring Ally only mirrors companion damage, not generic minion damage",
     test_every_rage_also_grants_you_for_minion_mods_and_minion_apply_to_you_mods: "TestSkills Test 'every rage also grants you' for minion mods and minion apply to you mods",
     test_added_cooldown_interaction_with_1_limit: "TestSkills Test Added Cooldown interaction with +1 Limit",
@@ -76,4 +77,6 @@ spec_harness::spec_cases! { "TestSkills_spec.lua";
     uses_the_items_tab_context_for_a_both_auxiliary_skill: "TestSkills uses the Items-tab context for a Both auxiliary skill",
     keeps_auxiliary_skills_in_their_source_context_for_cross_set_full_dps: "TestSkills keeps auxiliary skills in their source context for cross-set Full DPS",
     uses_the_main_skill_s_weapon_set_for_non_skill_sidebar_values: "TestSkills uses the main skill's weapon set for non-skill sidebar values",
+    parses_trarthan_ingenuity_as_a_keystone: "TestSkills parses Trarthan Ingenuity as a keystone",
+    lets_trarthan_ingenuity_grenades_use_a_main_hand_martial_weapon: "TestSkills lets Trarthan Ingenuity grenades use a main-hand martial weapon",
 }

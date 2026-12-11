@@ -696,6 +696,7 @@ pub(crate) fn fill(l: &mut PatternList) {
     l.set("amount of mana leeched", v("ManaLeechAmount"));
     l.set("amount of life leeched", v("LifeLeechAmount"));
     l.set("amount of energy shield leeched", v("EnergyShieldLeechAmount"));
+    l.set("amount leeched", list!["LifeLeechAmount", "ManaLeechAmount", "EnergyShieldLeechAmount"]);
     l.set("energy shield leech is instant", list!["InstantEnergyShieldLeech"]);
     l.set("leech is instant", list!["InstantEnergyShieldLeech", "InstantManaLeech", "InstantLifeLeech"]);
     l.set("to impale enemies on hit", v("ImpaleChance"));
@@ -1010,6 +1011,7 @@ pub(crate) fn fill(l: &mut PatternList) {
     );
     l.set("ignite magnitude", mixed(vec![v("AilmentMagnitude")], vec![(v("keywordFlags"), v(KeywordFlag::Ignite))]));
     l.set("bleed magnitude", mixed(vec![v("AilmentMagnitude")], vec![(v("keywordFlags"), v(KeywordFlag::Bleed))]));
+    l.set("bleeding magnitude", mixed(vec![v("AilmentMagnitude")], vec![(v("keywordFlags"), v(KeywordFlag::Bleed))]));
     l.set("magnitude of poison", mixed(vec![v("AilmentMagnitude")], vec![(v("keywordFlags"), v(KeywordFlag::Poison))]));
     l.set(
         "magnitude of poisons",

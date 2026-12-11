@@ -37,7 +37,7 @@ pub struct Overlays<'a> {
 }
 
 fn alloc_mode_color(mode: u8) -> Color32 {
-    if mode == 1 { ColorCode::Negative.color() } else { ColorCode::Positive.color() }
+    ColorCode::weapon_set(mode).color()
 }
 
 /// Shared state of one paint pass.

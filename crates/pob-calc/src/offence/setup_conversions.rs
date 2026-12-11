@@ -2,6 +2,9 @@
 //! from Spiritual Aid" to the Galvanic Arrow area conversion): each block copies the
 //! matching mods under a new name or with new flags.
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use pob_core::{KeywordFlag, Mod, ModFlag, ModType, SkillType, Value};
 
 use super::Ctx;
@@ -145,11 +148,12 @@ fn minion_damage_to_player(ctx: &Ctx) {
 
 /// Inspiring Ally: increased companion damage applies to the player.
 fn companion_damage_to_player(ctx: &Ctx) {
-    let temp_cfg = ctx.skill_cfg.clone();
-    // `copyTable(skillCfg, true)` is shallow, so this adds the type to the skill's own
-    // `skillTypes` for the rest of the calculation.
-    if let Some(types) = &temp_cfg.skill_types {
-        types.borrow_mut().insert(SkillType::CreatesCompanion);
+    let mut temp_cfg = ctx.skill_cfg.clone();
+    // Its own copy of the skill types, or the skill would stay tagged for every later pass.
+    if let Some(types) = &ctx.skill_cfg.skill_types {
+        let mut own = types.borrow().clone();
+        own.insert(SkillType::CreatesCompanion);
+        temp_cfg.skill_types = Some(Rc::new(RefCell::new(own)));
     }
     for row in ctx.skill_mod_list.tabulate(Some(ModType::List), Some(&temp_cfg), &["MinionModifier"]) {
         let Some(m) = row.value.get("mod").as_mod() else { continue };

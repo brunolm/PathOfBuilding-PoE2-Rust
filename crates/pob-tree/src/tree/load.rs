@@ -169,6 +169,7 @@ fn build_node(tree: &mut PassiveTree, id: NodeId, raw: RawNode, parser: &dyn Sta
         is_ascendancy_start: raw.is_ascendancy_start,
         is_multiple_choice: raw.is_multiple_choice,
         is_multiple_choice_option: raw.is_multiple_choice_option,
+        is_multiple_choice_variant: raw.is_multiple_choice_variant,
         is_attribute: raw.is_attribute,
         is_switchable: raw.is_switchable,
         is_free_allocate: raw.is_free_allocate,
@@ -188,7 +189,7 @@ fn build_node(tree: &mut PassiveTree, id: NodeId, raw: RawNode, parser: &dyn Sta
         tree.position_node(&mut node, x, y);
     }
     process_stats(&mut node.content, node.node_type, &id.to_string(), parser, 1);
-    if node.is_switchable || node.is_attribute {
+    if node.is_switchable || node.is_attribute || node.is_multiple_choice_variant {
         node.options = build_options(&node, raw.options, parser);
     }
     node
@@ -286,7 +287,7 @@ fn register_group(tree: &mut PassiveTree, node: &TreeNode) {
     }
 }
 
-/// Switch and attribute options inherit every field they don't set from the node itself.
+/// Switch, attribute and variant options inherit every field they don't set from the node itself.
 fn build_options(node: &TreeNode, raw: Option<serde_json::Value>, parser: &dyn StatParser) -> NodeOptions {
     let make = |raw: RawOption, forced_id: Option<NodeId>| {
         let name = raw.name.unwrap_or_else(|| node.name.clone());
@@ -300,7 +301,17 @@ fn build_options(node: &TreeNode, raw: Option<serde_json::Value>, parser: &dyn S
             content.icon = raw.icon;
         }
         process_stats(&mut content, node.node_type, &id.to_string(), parser, 1);
-        NodeOption { id, name, ascendancy_name: raw.ascendancy_name.or_else(|| node.ascendancy_name.clone()), content }
+        NodeOption {
+            id,
+            name,
+            ascendancy_name: raw.ascendancy_name.or_else(|| node.ascendancy_name.clone()),
+            content,
+            effect_id: raw.effect_id,
+            unlocked_by: raw.unlocked_by,
+        }
+    };
+    let list = |list: Vec<serde_json::Value>| -> Vec<NodeOption> {
+        list.into_iter().map(|v| make(serde_json::from_value(v).unwrap_or_default(), Some(node.id))).collect()
     };
     match raw {
         Some(serde_json::Value::Object(map)) if !node.is_attribute => NodeOptions::Switch(
@@ -308,9 +319,8 @@ fn build_options(node: &TreeNode, raw: Option<serde_json::Value>, parser: &dyn S
                 .map(|(k, v)| (k, make(serde_json::from_value(v).unwrap_or_default(), None)))
                 .collect(),
         ),
-        Some(serde_json::Value::Array(list)) => NodeOptions::Attribute(
-            list.into_iter().map(|v| make(serde_json::from_value(v).unwrap_or_default(), Some(node.id))).collect(),
-        ),
+        Some(serde_json::Value::Array(options)) if node.is_multiple_choice_variant && !node.is_attribute => NodeOptions::Variant(list(options)),
+        Some(serde_json::Value::Array(options)) => NodeOptions::Attribute(list(options)),
         _ => NodeOptions::None,
     }
 }

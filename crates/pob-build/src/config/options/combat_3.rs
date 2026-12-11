@@ -279,6 +279,14 @@ pub(super) fn rows(r: &mut Vec<ConfigOption>) {
                 a.player("Condition:UsedVaalSkillRecently", T::Flag, true, "Config", [tag!(Condition, var = "Combat")]);
                 a.player("Condition:UsedSkillRecently", T::Flag, true, "Config", [tag!(Condition, var = "Combat")]);
             }),
+        check("conditionUsedSkillFromReadyStanceRecently", "Used a Skill from Ready Stance Recently?")
+            .if_cond("UsedSkillFromReadyStanceRecently")
+            .imply_cond("UsedSkillRecently")
+            .tooltip("This also implies that you have used a Skill Recently.")
+            .apply(|_, a| {
+                a.player("Condition:UsedSkillFromReadyStanceRecently", T::Flag, true, "Config", [tag!(Condition, var = "Combat")]);
+                a.player("Condition:UsedSkillRecently", T::Flag, true, "Config", [tag!(Condition, var = "Combat")]);
+            }),
         check("conditionSoulGainPrevention", "Do you have Soul Gain Prevention?")
             .if_cond("SoulGainPrevention")
             .apply(|_, a| {

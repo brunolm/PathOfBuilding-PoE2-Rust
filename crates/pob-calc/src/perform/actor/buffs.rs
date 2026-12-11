@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
+use pob_core::common::base_weapon_slot_name;
 use pob_core::modifier::compare_mod_params;
 use pob_core::{ModType, SkillType};
 
@@ -56,7 +57,11 @@ pub(crate) fn get_cached_output_value(env: &Env, skill: &SkillRef, keys: &[&str]
 /// `mergeBuff(src, destTable, destKey)`: merges a buff instance, keeping the highest value
 /// of each modifier.
 pub(crate) fn merge_buff(src: &[ModRef], dest: &mut BTreeMap<String, Vec<ModRef>>, key: &str) {
-    let dest = dest.entry(key.to_string()).or_default();
+    merge_buff_into(src, dest.entry(key.to_string()).or_default());
+}
+
+/// `mergeBuff` into one buff's mod list.
+pub(crate) fn merge_buff_into(src: &[ModRef], dest: &mut Vec<ModRef>) {
     for m in src {
         let mut matched = false;
         if m.ty != ModType::List {
@@ -120,8 +125,7 @@ pub(crate) fn determine_curse_priority(curse_name: Option<&str>, skill: Option<&
     }
     let base_priority = prio(curse_name).unwrap_or(0.0);
     let socket_priority = socket * prio("SocketPriorityBase").unwrap_or(0.0);
-    // `slot:gsub(" (Swap)", "")`: the parentheses are a capture, so " Swap" is removed.
-    let mut slot_priority = prio(&slot.replace(" Swap", "")).unwrap_or(0.0);
+    let mut slot_priority = prio(&base_weapon_slot_name(&slot)).unwrap_or(0.0);
     let source_priority = if skill.is_some_and(|s| s.has_type(SkillType::Aura)) {
         prio("CurseFromAura").unwrap_or(0.0)
     } else if !source.is_empty() {

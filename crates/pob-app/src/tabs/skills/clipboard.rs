@@ -12,13 +12,14 @@ use pob_lua_pattern::{gmatch, matches, replace};
 
 const GEM_LINE: &str = "^([ %a':]+) (%d+)/(%d+)%s*(%u*)%s+([%d%.]+)%s*(C?)([+%-]?%d*)%s*$";
 
-/// The clipboard text of a group: label, weapon set and one line per gem.
-pub fn copy_text(group: &SocketGroup) -> String {
+/// The clipboard text of a group: label, weapon set and one line per gem. `weapon_set_count`
+/// is `itemsTab:GetWeaponSetCount()`.
+pub fn copy_text(group: &SocketGroup, weapon_set_count: u8) -> String {
     let mut text = String::new();
     if let Some(label) = group.label.as_deref().filter(|l| l.chars().any(|c| !c.is_whitespace())) {
         text.push_str(&format!("Label: {label}\r\n"));
     }
-    text.push_str(&format!("Weapon Set: {}\r\n", weapon_set_label(group)));
+    text.push_str(&format!("Weapon Set: {}\r\n", weapon_set_label(Some(group), weapon_set_count)));
     for gem in &group.gem_list {
         let g = gem.borrow();
         let corrupt = match (g.corrupted, g.corrupt_level) {
@@ -42,18 +43,26 @@ pub fn copy_text(group: &SocketGroup) -> String {
     text
 }
 
-/// `GetSocketGroupWeaponSetLabel`.
-pub fn weapon_set_label(group: &SocketGroup) -> &'static str {
-    match (group.set1, group.set2) {
-        (true, true) => "Both",
-        (_, true) => "Set 2",
-        _ => "Set 1",
+/// `GetSocketGroupWeaponSetLabel`: "Both" ("All" with three sets) without a group or for
+/// a group in every available set, else the sets it is in.
+pub fn weapon_set_label(group: Option<&SocketGroup>, weapon_set_count: u8) -> String {
+    let all = if weapon_set_count == 3 { "All" } else { "Both" };
+    let Some(group) = group else { return all.into() };
+    if (1..=weapon_set_count).all(|set| group.in_weapon_set(set)) {
+        return all.into();
     }
+    // Fall back to unavailable sets so a group locked to one is still labelled
+    let sets: Vec<String> = [weapon_set_count, 3]
+        .into_iter()
+        .map(|limit| (1..=limit).filter(|&set| group.in_weapon_set(set)).map(|set| set.to_string()).collect::<Vec<_>>())
+        .find(|sets| !sets.is_empty())
+        .unwrap_or_default();
+    format!("{} {}", if sets.len() == 1 { "Set" } else { "Sets" }, sets.join(", "))
 }
 
-/// `GetSocketGroupWeaponSetLabel`, "Both" without a group.
-pub fn group_weapon_set_label(group: Option<&GroupRef>) -> &'static str {
-    group.map_or("Both", |g| weapon_set_label(&g.borrow()))
+/// `GetSocketGroupWeaponSetLabel` of a live group.
+pub fn group_weapon_set_label(group: Option<&GroupRef>, weapon_set_count: u8) -> String {
+    weapon_set_label(group.map(|g| g.borrow()).as_deref(), weapon_set_count)
 }
 
 /// A pasted group, and the spectres and companions its gems name.
@@ -72,9 +81,10 @@ pub fn parse_paste(text: &str) -> Option<Pasted> {
         group.label = Some(label);
     }
     group.slot = capture("Slot: (%C+)");
-    if let Some(set) = capture("Weapon Set: Set ([12])") {
-        group.set1 = set == "1";
-        group.set2 = set == "2";
+    if let Some(sets) = capture("Weapon Set: Sets? ([%d, ]+)") {
+        group.set1 = sets.contains('1');
+        group.set2 = sets.contains('2');
+        group.set3 = sets.contains('3');
     }
     let mut pasted = Pasted { group, spectres: Vec::new(), beasts: Vec::new() };
     for caps in gmatch(&text, "([^\r\n]+)") {

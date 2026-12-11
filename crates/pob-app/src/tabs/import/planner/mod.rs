@@ -399,6 +399,29 @@ mod tests {
         assert_eq!(exported["passives"], json!([{ "id": node.string_id, "weapon_set": 0, "additional_text": "note" }]));
     }
 
+    /// TestBuildExportPoE2: "exports weapon set 3 slots and passives".
+    #[test]
+    fn exports_weapon_set_3_slots_and_passives() {
+        let (mut doc, tree) = build();
+        doc.items.items.push(ItemEntry { id: Some(1.0), raw: "Rarity: NORMAL\nRazor Quarterstaff".into(), ..Default::default() });
+        let set_id = doc.items.active_item_set_id;
+        let set = doc.items.item_sets.get_mut(&set_id).unwrap();
+        set.entries.push(ItemSetEntry::Slot(ItemSlot { name: "Weapon 1 Set 3".into(), item_id: Some(1.0), ..Default::default() }));
+        set.entries.push(ItemSetEntry::Slot(ItemSlot { name: "Weapon 2 Set 3".into(), note: Some("Set 3 note".into()), ..Default::default() }));
+        let node = &tree.nodes[&35660];
+        doc.tree.specs[0].nodes = Some("35660".into());
+        doc.tree.specs[0].weapon_sets = vec![(3, "35660".into())];
+        let exported = build_table(&doc, &tree, &metadata(true), selection(&doc)).unwrap();
+        let entry = |slot: &str| {
+            let id = &inventory_slot_map()[slot].id;
+            exported["inventory_slots"].as_array().unwrap().iter().find(|e| e["inventory_id"] == json!(id)).cloned()
+        };
+        assert_eq!(inventory_slot_map()["Weapon 1 Set 3"].id, "Weapon3");
+        assert!(entry("Weapon 1 Set 3").is_some());
+        assert_eq!(entry("Weapon 2 Set 3").unwrap()["additional_text"], json!("Set 3 note"));
+        assert_eq!(exported["passives"], json!([{ "id": node.string_id, "weapon_set": 3 }]));
+    }
+
     #[test]
     fn markup_colours() {
         assert_eq!(markup_colour("^xAF6025"), "<rgb(175, 96, 37)>");

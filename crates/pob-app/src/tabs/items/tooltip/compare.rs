@@ -156,15 +156,14 @@ fn slot_compares(tt: &mut Tooltip, cx: &TipContext, item: &Item, origin: ItemOri
 /// active item set.
 pub(in crate::tabs::items) fn compare_slot_names(cx: &TipContext, item: &Item, slot: Option<&SlotView>) -> Option<Vec<String>> {
     let set = cx.build.doc.items.active_item_set()?;
-    let weapon_set = cx.build.env.as_ref().map_or(if set.use_second_weapon_set { 2 } else { 1 }, |e| e.weapon_set.get());
+    let weapon_set = cx.build.env.as_ref().map_or(set.weapon_set, |e| e.weapon_set.get());
     if cx.settings.slot_only_tooltips
         && let Some(slot) = slot
     {
         if slot.def.weapon_set.is_none() {
             return Some(vec![slot.def.name.clone()]);
         }
-        let plain = slot.def.name.replace(" Swap", "");
-        let name = if weapon_set == 2 { plain.replacen("Weapon 1", "Weapon 1 Swap", 1).replacen("Weapon 2", "Weapon 2 Swap", 1) } else { plain };
+        let name = pob_core::common::weapon_set_slot_name(&slot.def.name, weapon_set);
         return Some(cx.views.iter().filter(|v| v.def.name == name).map(|v| v.def.name.clone()).collect());
     }
     let spec = cx.build.spec();

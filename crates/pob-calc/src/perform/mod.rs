@@ -22,6 +22,7 @@ use pob_core::{Mod, ModTag, ModType, TagType, Value};
 
 pub use actor::action_speed_mod;
 pub use passes::gem_group_count;
+pub(crate) use skill_buffs::purple_flame_chaos_gain_per_flame;
 
 use crate::breakdown::BreakdownRef;
 use crate::mod_store::{ModCfg, ModRef, ModStore, StoreRef};

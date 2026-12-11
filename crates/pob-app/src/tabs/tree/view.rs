@@ -35,6 +35,8 @@ pub struct TreeView {
     /// Attribute node waiting for the "Choose Attribute" popup, and the allocation mode to
     /// allocate it with.
     pub attribute_popup: Option<(NodeId, u8)>,
+    /// Multiple choice variant node waiting for its "Choose" popup.
+    pub variant_popup: Option<NodeId>,
     /// Cross-class ascendancy click waiting for confirmation: class, ascendancy, node.
     pub class_confirm: Option<(u32, usize, NodeId)>,
     pub hovered: Option<NodeId>,
@@ -101,6 +103,7 @@ impl Default for TreeView {
             trace_mode: false,
             tooltip_cache: None,
             attribute_popup: None,
+            variant_popup: None,
             class_confirm: None,
             hovered: None,
             show_heat_map: false,
@@ -148,7 +151,7 @@ impl TreeView {
             for (delta, modifiers) in wheel.into_iter().filter(|(d, _)| *d != 0.0) {
                 if modifiers.alt {
                     let mode = build.spec().alloc_mode as i32 + if delta > 0.0 { 1 } else { -1 };
-                    build.spec_mut().alloc_mode = mode.clamp(0, 2) as u8;
+                    build.spec_mut().alloc_mode = mode.clamp(0, i32::from(build.weapon_set_count())) as u8;
                     continue;
                 }
                 let step = if modifiers.shift { 3.0 } else { 1.0 };
@@ -261,18 +264,19 @@ impl TreeView {
     fn handle_click(&mut self, ui: &Ui, response: &Response, hover: &Hover, build: &mut BuildState) {
         let left = response.clicked_by(PointerButton::Primary);
         let right = response.clicked_by(PointerButton::Secondary);
-        if !left && !right {
+        let (shift, command) = ui.input(|i| (i.modifiers.shift, i.modifiers.command));
+        let middle = response.clicked_by(PointerButton::Middle) && command && shift && build.weapon_set_count() == 3;
+        if !left && !right && !middle {
             return;
         }
-        let shift = ui.input(|i| i.modifiers.shift);
-        // Ctrl + Shift + LMB/RMB allocates into weapon set 1 / 2 as a left click.
+        // Ctrl + Shift + LMB/RMB/MMB allocates into weapon set 1 / 2 / 3 as a left click.
         let mut click_alloc_mode = None;
-        if ui.input(|i| i.modifiers.command) {
+        if command {
             if !shift {
                 self.zoom_by(if right { -2.0 } else { 2.0 }, response.rect, response.hover_pos());
                 return;
             }
-            click_alloc_mode = Some(if right { 2 } else { 1 });
+            click_alloc_mode = Some(if middle { 3 } else if right { 2 } else { 1 });
         }
         let Some(id) = hover.node else { return };
         if click_alloc_mode.is_none() && right && shift {
@@ -293,16 +297,15 @@ impl TreeView {
         build.spec_mut().alloc_mode = prev_alloc_mode;
     }
 
-    fn left_click(&mut self, id: NodeId, hotkey: Option<usize>, build: &mut BuildState) {
+    fn left_click(&mut self, id: NodeId, hotkey: Option<&str>, build: &mut BuildState) {
         let Some(node) = build.spec().node(id).cloned() else { return };
         if node.alloc && !blocks_global_dealloc(&build.spec(), &node) {
             build.push_undo();
             {
                 let mut spec = build.spec_mut();
                 match (node.base.is_attribute, hotkey) {
-                    (true, Some(index)) => {
-                        spec.attribute_index = Some(index);
-                        spec.switch_attribute_node(id, index);
+                    (true, Some(attribute)) => {
+                        process_attribute_hotkey(&mut spec, id, attribute, true);
                         spec.build_all_depends_and_paths();
                     }
                     (true, None) => {
@@ -325,6 +328,10 @@ impl TreeView {
         if node.path.is_none() || blocks_global_alloc(&build.spec(), &node) {
             return;
         }
+        if node.base.is_multiple_choice_variant {
+            self.variant_popup = Some(id);
+            return;
+        }
         if node.base.is_attribute && hotkey.is_none() {
             self.attribute_popup = Some((id, build.spec().alloc_mode));
             return;
@@ -332,11 +339,8 @@ impl TreeView {
         build.push_undo();
         {
             let mut spec = build.spec_mut();
-            if let Some(index) = hotkey {
-                spec.attribute_index = Some(index);
-                if node.base.is_attribute {
-                    spec.switch_attribute_node(id, index);
-                }
+            if let Some(attribute) = hotkey {
+                process_attribute_hotkey(&mut spec, id, attribute, node.base.is_attribute);
             }
             let trace = self.trace_path.last().filter(|last| **last == id).map(|_| self.trace_path.clone());
             spec.alloc_node(id, trace.as_deref());
@@ -373,8 +377,12 @@ impl TreeView {
         false
     }
 
-    fn right_click(&mut self, id: NodeId, hotkey: Option<usize>, build: &mut BuildState) {
+    fn right_click(&mut self, id: NodeId, hotkey: Option<&str>, build: &mut BuildState) {
         let Some(node) = build.spec().node(id).cloned() else { return };
+        if node.alloc && node.base.is_multiple_choice_variant {
+            self.variant_popup = Some(id);
+            return;
+        }
         if node.alloc && (node.node_type() == NodeType::Socket || node.base.contain_jewel_socket) {
             self.open_items = Some(id);
             return;
@@ -382,20 +390,15 @@ impl TreeView {
         build.push_undo();
         {
             let mut spec = build.spec_mut();
-            if let Some(index) = hotkey {
-                spec.attribute_index = Some(index);
-                if node.base.is_attribute {
-                    spec.switch_attribute_node(id, index);
-                }
+            if let Some(attribute) = hotkey {
+                process_attribute_hotkey(&mut spec, id, attribute, node.base.is_attribute);
             } else if node.base.is_attribute {
-                let index = match node.dn() {
-                    "Intelligence" => Some(1),
-                    "Dexterity" => Some(3),
-                    "Strength" => Some(2),
-                    _ => spec.attribute_index,
-                };
-                spec.attribute_index = index;
-                spec.switch_attribute_node(id, index.unwrap_or(1));
+                // An attribute node already set to an option toggles to the next available one.
+                if spec.get_attribute_index_for_node_id(id, node.dn()) > 0 {
+                    spec.attribute_index = Some(spec.get_next_attribute_index_for_node_id(id, node.dn()));
+                }
+                let index = spec.attribute_index.unwrap_or(1);
+                spec.switch_attribute_node(id, index);
             }
             let trace = self.trace_path.last().filter(|last| **last == id).map(|_| self.trace_path.clone());
             spec.alloc_node(id, trace.as_deref());
@@ -542,19 +545,29 @@ pub fn unlocked(spec: &PassiveSpec, node: &SpecNode) -> bool {
     node.base.unlock_constraint.as_ref().is_none_or(|c| c.nodes.iter().all(|id| spec.is_allocated(*id)))
 }
 
-/// 1/I = Intelligence, 2/S = Strength, 3/D = Dexterity (attribute indices 3, 1, 2).
-fn attribute_hotkey(ui: &Ui) -> Option<usize> {
+/// 1/I = Intelligence, 2/S = Strength, 3/D = Dexterity.
+fn attribute_hotkey(ui: &Ui) -> Option<&'static str> {
     ui.input(|i| {
         if i.key_down(Key::Num2) || i.key_down(Key::S) {
-            Some(1)
+            Some("Strength")
         } else if i.key_down(Key::Num3) || i.key_down(Key::D) {
-            Some(2)
+            Some("Dexterity")
         } else if i.key_down(Key::Num1) || i.key_down(Key::I) {
-            Some(3)
+            Some("Intelligence")
         } else {
             None
         }
     })
+}
+
+/// `processAttributeHotkeys`: remembers the hotkey's attribute (its option index on node `id`,
+/// 0 when the node has none) and, with `switch_attribute`, switches the node to it.
+fn process_attribute_hotkey(spec: &mut PassiveSpec, id: NodeId, attribute: &str, switch_attribute: bool) {
+    let index = spec.get_attribute_index_for_node_id(id, attribute);
+    spec.attribute_index = Some(index);
+    if switch_attribute {
+        spec.switch_attribute_node(id, index);
+    }
 }
 
 fn is_global(node: &SpecNode) -> bool {

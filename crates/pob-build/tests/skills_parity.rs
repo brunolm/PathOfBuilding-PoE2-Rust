@@ -21,7 +21,7 @@ for i, g in ipairs(build.skillsTab.socketGroupList) do
             reqLevel = gem.reqLevel, reqStr = gem.reqStr, reqDex = gem.reqDex, reqInt = gem.reqInt,
         }
     end
-    groups[i] = { set1 = g.set1, set2 = g.set2, displayLabel = g.displayLabel, gems = gems }
+    groups[i] = { set1 = g.set1, set2 = g.set2, set3 = g.set3, displayLabel = g.displayLabel, gems = gems }
 end
 return { groups = groups, xml = build:SaveDB("x") }
 "#;
@@ -58,9 +58,9 @@ fn check_build(groups: Vec<XmlNode>, compare_labels: bool) {
         if compare_labels && lua_label.is_some_and(|l| l != rust_label) {
             mismatches.push(format!("group {i} label: lua {lua_label:?} rust {rust_label:?}"));
         }
-        if lua["set1"] != json!(rust.set1) || lua["set2"] != json!(rust.set2) {
-            mismatches
-                .push(format!("group {i} sets: lua {}/{} rust {}/{}", lua["set1"], lua["set2"], rust.set1, rust.set2));
+        let lua_sets = [&lua["set1"], &lua["set2"], &lua["set3"]];
+        if lua_sets.iter().zip(rust.weapon_sets()).any(|(l, r)| **l != json!(r)) {
+            mismatches.push(format!("group {i} sets: lua {lua_sets:?} rust {:?}", rust.weapon_sets()));
         }
         for (j, (lg, rg)) in as_list(&lua["gems"]).iter().zip(&rust.gem_list).enumerate() {
             let rust_gem = json!({
@@ -181,6 +181,10 @@ fn resolution_groups() -> Vec<XmlNode> {
     {
         let g = group(&[gem_by_name("Fireball", "20")], false);
         groups.push(g.with_attr("slot", slot).with_attr("set1", set1).with_attr("set2", set2));
+    }
+    for (set1, set2, set3) in [("true", "true", "false"), ("false", "false", "true"), ("false", "false", "false")] {
+        let g = group(&[gem_by_name("Fireball", "20")], false);
+        groups.push(g.with_attr("set1", set1).with_attr("set2", set2).with_attr("set3", set3));
     }
     groups
 }

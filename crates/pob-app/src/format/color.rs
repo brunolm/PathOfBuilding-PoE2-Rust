@@ -48,6 +48,9 @@ pub enum ColorCode {
     Rage,
     Phys,
     Spirit,
+    WeaponSet1,
+    WeaponSet2,
+    WeaponSet3,
 }
 
 impl ColorCode {
@@ -82,6 +85,19 @@ impl ColorCode {
             ColorCode::Dexterity => "^x70FF70",
             ColorCode::Intelligence | ColorCode::Mana => "^x7070FF",
             ColorCode::Spirit => "^xF5D076",
+            // NEGATIVE and POSITIVE as defined, unaffected by the colour settings.
+            ColorCode::WeaponSet1 => "^xDD0022",
+            ColorCode::WeaponSet2 => "^x33FF77",
+            ColorCode::WeaponSet3 => "^x40A0FF",
+        }
+    }
+
+    /// `colorCodes["WEAPONSET" .. set]`.
+    pub fn weapon_set(set: u8) -> Self {
+        match set {
+            1 => ColorCode::WeaponSet1,
+            2 => ColorCode::WeaponSet2,
+            _ => ColorCode::WeaponSet3,
         }
     }
 

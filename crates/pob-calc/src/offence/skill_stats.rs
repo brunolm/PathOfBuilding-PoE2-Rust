@@ -12,6 +12,7 @@ use crate::breakdown::{fmt, mod_breakdown};
 use crate::calc_tools::{mod_mult, val};
 use crate::model::{TableExt, TableRef};
 use crate::mod_store::ModCfg;
+use crate::perform::purple_flame_chaos_gain_per_flame;
 
 pub(super) fn run(ctx: &mut Ctx) {
     ctx.is_attack = ctx.flag("attack");
@@ -426,18 +427,23 @@ fn hazards(ctx: &Ctx) {
 }
 
 fn remnant_stats(ctx: &Ctx) {
+    let affects_allies = ctx.skill_mod_list.flag(Some(&ctx.skill_cfg), &["RemnantsAffectAllies"]);
+    if affects_allies {
+        ctx.output.borrow_mut().set("RemnantsAffectAllies", true);
+    }
     let effect_mod = set_mod_stat(ctx, "RemnantEffectMod", &["RemnantEffect"]);
     let gain = |stat, key, mult, base_line, total_line| remnant_gain(ctx, stat, key, effect_mod, mult, base_line, total_line);
     gain("LifeGainPerRemnant", "LifeGainPerRemnant", 1.0, "%d ^8(base life per remnant)", "= %d ^8(life per remnant)");
     gain("ManaGainPerRemnant", "ManaGainPerRemnant", 1.0, "%d ^8(base mana per remnant)", "= %d ^8(mana per remnant)");
-    let doubled = if ctx.mod_db.flag(None, &["BreachFlameEffectDoubled"]) { 2.0 } else { 1.0 };
+    let base_chaos_gain = ctx.skill_mod_list.sum(ModType::Base, Some(&ctx.skill_cfg), &["BreachFlameChaosGain"]);
+    let (_, doubled) = purple_flame_chaos_gain_per_flame(&ctx.skill_mod_list, Some(&ctx.skill_cfg), base_chaos_gain, effect_mod, affects_allies);
     gain("BreachFlameChaosGain", "ChaosGainPerFlame", doubled, "%d%% ^8(base chaos gain per flame)", "= %d%% ^8(damage gained as chaos per flame)");
     gain("BreachFlameLifeLeech", "BreachFlameLifeLeech", 1.0, "%d%% ^8(base life leech per flame)", "= %d%% ^8(life leech per flame)");
     gain("BreachFlameManaLeech", "BreachFlameManaLeech", 1.0, "%d%% ^8(base mana leech per flame)", "= %d%% ^8(mana leech per flame)");
 }
 
 /// A per-remnant (or per-flame) gain: the base scaled by the remnant effect and `mult`, floored.
-/// The breakdown shows only the remnant effect modifier, even with the Breach flame doubling.
+/// A `mult` of 2 is the doubled effect of Flames of Chayula.
 fn remnant_gain(ctx: &Ctx, stat: &str, key: &str, effect_mod: f64, mult: f64, base_line: &str, total_line: &str) {
     let base = ctx.skill_mod_list.sum(ModType::Base, Some(&ctx.skill_cfg), &[stat]);
     if base <= 0.0 {
@@ -446,11 +452,11 @@ fn remnant_gain(ctx: &Ctx, stat: &str, key: &str, effect_mod: f64, mult: f64, ba
     let value = (base * effect_mod * mult).floor();
     ctx.output.borrow_mut().set(key, value);
     let Some(b) = &ctx.breakdown else { return };
-    let lines = vec![
-        fmt(base_line, &[base.into()]),
-        fmt("x %.2f ^8(remnant effect modifier)", &[effect_mod.into()]),
-        fmt(total_line, &[value.into()]),
-    ];
+    let mut lines = vec![fmt(base_line, &[base.into()]), fmt("x %.2f ^8(remnant effect modifier)", &[effect_mod.into()])];
+    if mult == 2.0 {
+        lines.push("x 2 ^8(doubled effect of Flames of Chayula on you)".into());
+    }
+    lines.push(fmt(total_line, &[value.into()]));
     b.borrow_mut().set_lines(key, lines);
 }
 

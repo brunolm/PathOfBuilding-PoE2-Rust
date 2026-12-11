@@ -161,7 +161,7 @@ impl SkillsTab {
         let Some(group) = self.display.and_then(|i| group_at(build, i)) else { return };
         let Some(env) = build.env.clone() else { return };
         let calc = build.calc.clone();
-        if !build.weapon_sets.needs_reconcile(&calc, &group, build.revision) {
+        if !build.weapon_sets.needs_reconcile(&calc, &env, &group, build.revision) {
             return;
         }
         if build.weapon_sets.reconcile(&calc, &env, build.revision, &Validate::Group(group.clone())) {
@@ -308,7 +308,7 @@ impl SkillsTab {
         let Some(group) = self.display.and_then(|i| group_at(build, i)) else { return };
         let g = group.borrow();
         if g.source.is_none() {
-            ui.ctx().copy_text(clipboard::copy_text(&g));
+            ui.ctx().copy_text(clipboard::copy_text(&g, build.weapon_set_count()));
         }
     }
 

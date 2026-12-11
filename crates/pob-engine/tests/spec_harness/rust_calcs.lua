@@ -345,6 +345,22 @@ modLib.parseMod = function(line, ...)
 	return mods, extra
 end
 
+-- tree:ProcessStats called by spec code on a whole node takes the Rust parse of its
+-- stat lines; the Lua parse runs alongside for comparison.
+local PassiveTree = common.classes.PassiveTree
+local luaProcessStats = PassiveTree.ProcessStats
+function PassiveTree:ProcessStats(node, startIndex, ...)
+	if not fromSpec(2) or (startIndex and startIndex ~= 1) or not node.sd then
+		return luaProcessStats(self, node, startIndex, ...)
+	end
+	local rust = __rs_process_stats(copyTable(node.sd), node.type, node.id and tostring(node.id))
+	luaProcessStats(self, node, startIndex, ...)
+	for _, key in ipairs({ "sd", "mods", "unknown", "extra", "modKey" }) do
+		record("tree:ProcessStats(node)." .. key, rust[key], node[key], true)
+		node[key] = rust[key]
+	end
+end
+
 -- GlobalGemAssignments.GemGroupCount, when spec code asks the skills tab for it, is the
 -- Rust count of the saved build.
 local SkillsTab = common.classes.SkillsTab
@@ -370,6 +386,29 @@ local function syncSlotActivation(itemsTab)
 	end
 end
 
+-- Specs can allocate made-up nodes that are not in the tree (`build.spec.allocNodes[id] =
+-- node` after `tree:ProcessStats(node)`). Saving can't write them, so they are left out of
+-- the save and handed to Rust as `{ id, allocMode, dn, type, sd }` to rebuild there.
+local function saveSpecBuild(build)
+	local spec = build.spec
+	local synthetic = { }
+	for id, node in pairs(spec.allocNodes) do
+		if not spec.nodes[id] then
+			synthetic[id] = node
+		end
+	end
+	for id in pairs(synthetic) do
+		spec.allocNodes[id] = nil
+	end
+	local ok, xml = pcall(build.SaveDB, build, "spec")
+	local syntheticNodes = { }
+	for id, node in pairs(synthetic) do
+		spec.allocNodes[id] = node
+		table.insert(syntheticNodes, { id, node.allocMode or 0, node.dn, node.type, node.sd })
+	end
+	return ok, xml, syntheticNodes
+end
+
 local CalcsTab = common.classes.CalcsTab
 local luaBuildOutput = CalcsTab.BuildOutput
 
@@ -383,9 +422,18 @@ function CalcsTab:GetMiscCalculator(...)
 	local build = self.build
 	return function(override, useFullDPS, fastCalcOptions)
 		local configTab = build.configTab
-		local calculator = __rs_misc_calculator(build:SaveDB("spec"), specMods(configTab.modList), specMods(configTab.enemyModList))
+		local ok, xml, syntheticNodes = saveSpecBuild(build)
+		if not ok then
+			error(xml)
+		end
+		local calculator = __rs_misc_calculator(xml, specMods(configTab.modList), specMods(configTab.enemyModList), syntheticNodes)
 		local repItem = override and override.repItem
-		local output = __rs_misc_calc(calculator.__rs, override and override.repSlotName, repItem and repItem:BuildRaw())
+		local addNodeIds = { }
+		for node in pairs(override and override.addNodes or { }) do
+			table.insert(addNodeIds, node.id)
+		end
+		local output = __rs_misc_calc(calculator.__rs, override and override.repSlotName, repItem and repItem:BuildRaw(),
+			addNodeIds, useFullDPS, fastCalcOptions and fastCalcOptions.fullDPSOnly)
 		local luaOutput = luaCalc(override, useFullDPS, fastCalcOptions)
 		return wrap(output, luaOutput, "miscCalculator(" .. tostring(override and override.repSlotName) .. ")")
 	end, luaBase
@@ -399,9 +447,9 @@ function CalcsTab:BuildOutput(...)
 	shadow.rustError = nil
 	syncSlotActivation(self.build.itemsTab)
 	-- Compare-tab entries can't save; they are calculated from the build text they loaded.
-	local ok, xml = true, self.build.xmlText
+	local ok, xml, syntheticNodes = true, self.build.xmlText, { }
 	if self.build.SaveDB then
-		ok, xml = pcall(self.build.SaveDB, self.build, "spec")
+		ok, xml, syntheticNodes = saveSpecBuild(self.build)
 	end
 	if not ok or not xml then
 		shadow.rustError = "saving the build failed: " .. tostring(xml)
@@ -418,7 +466,13 @@ function CalcsTab:BuildOutput(...)
 	local configTab = self.build.configTab
 	local allocNodes = { }
 	for id, node in pairs(self.build.spec.allocNodes) do
-		table.insert(allocNodes, { id, node.allocMode or 0 })
+		if self.build.spec.nodes[id] then
+			local override = self.build.spec.hashOverrides[id]
+			table.insert(allocNodes, { id, node.allocMode or 0, [6] = override and override.variantEffectId })
+		end
+	end
+	for _, node in ipairs(syntheticNodes) do
+		table.insert(allocNodes, node)
 	end
 	local okCalc, main, calcs = pcall(__rs_calc, xml, specMods(configTab.modList), specMods(configTab.enemyModList), allocNodes)
 	if not okCalc then

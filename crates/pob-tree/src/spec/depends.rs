@@ -20,19 +20,23 @@ impl PassiveSpec {
         self.rebuild_paths(&alternate_starts);
     }
 
-    /// Class start nodes made available by jewels such as Impossible Escape-likes (`alternateClassStart`).
+    /// Class start nodes made available by jewels such as Impossible Escape-likes (`alternateClassStart`)
+    /// and by allocated nodes granting `AlternateClassStart`.
     fn alternate_class_start_nodes(&self) -> BTreeSet<NodeId> {
-        let mut out = BTreeSet::new();
+        let mut class_names = Vec::new();
         for (&socket, &item_id) in &self.jewels {
             if !self.alloc_nodes.contains(&socket) {
                 continue;
             }
-            let Some(class_name) = self.get_jewel(item_id).and_then(|i| i.jewel_data.clone()?.alternate_class_start) else { continue };
-            if let Some(&start) = self.tree.class_start_node_name_map.get(&class_name).filter(|id| self.nodes.contains_key(id)) {
-                out.insert(start);
-            }
+            class_names.extend(self.get_jewel(item_id).and_then(|i| i.jewel_data.clone()?.alternate_class_start));
         }
-        out
+        for id in &self.alloc_nodes {
+            let mods = &self.nodes[id].content.mod_list;
+            let granted = mods.iter().filter(|m| m.name == "AlternateClassStart" && m.ty == pob_core::ModType::List);
+            class_names.extend(granted.filter_map(|m| m.value.as_str().map(str::to_string)));
+        }
+        let starts = class_names.iter().filter_map(|name| self.tree.class_start_node_name_map.get(name));
+        starts.copied().filter(|id| self.nodes.contains_key(id)).collect()
     }
 
     /// Re-parses allocated ascendancy nodes and gathers their radius-allocation and
@@ -176,7 +180,15 @@ impl PassiveSpec {
             }
             if let Some(over) = self.hash_overrides.get(&id) {
                 let over = over.clone();
-                self.node_mut(id).content.replace_with(&over);
+                // An attribute option whose unlocking node was deallocated falls back to the tree node.
+                let valid = !self.nodes[&id].base.is_attribute || self.is_unlocked_attribute_for_node_id(id, &over.dn);
+                if valid {
+                    self.node_mut(id).content.replace_with(&over);
+                } else {
+                    self.hash_overrides.remove(&id);
+                    let tree_content = self.nodes[&id].base.content.clone();
+                    self.node_mut(id).content.replace_with(&tree_content);
+                }
             }
             let node = &self.nodes[&id];
             if node.conquered_by.is_some() && node.node_type() != NodeType::Socket {

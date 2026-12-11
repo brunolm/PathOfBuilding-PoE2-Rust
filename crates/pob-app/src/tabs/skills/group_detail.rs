@@ -91,7 +91,7 @@ impl DetailState {
         action
     }
 
-    fn group_controls(&mut self, ui: &mut Ui, build: &BuildState, settings: &Settings, group: &GroupRef, valid: [bool; 2], tabs: &mut TabGroup) -> Option<DetailAction> {
+    fn group_controls(&mut self, ui: &mut Ui, build: &BuildState, settings: &Settings, group: &GroupRef, valid: Vec<bool>, tabs: &mut TabGroup) -> Option<DetailAction> {
         let mut action = None;
         let g = group.borrow().clone();
         let label = ui.add(crate::widgets::edit::Edit::singleline(&mut self.label).hint("Label").width(380.0).limit(50));
@@ -100,8 +100,8 @@ impl DetailState {
             action = Some(DetailAction::Group(GroupEdit::Label(self.label.clone())));
         }
         ui.horizontal(|ui| {
-            for set in [1u8, 2] {
-                if let Some(a) = weapon_set_checkbox(ui, build, &g, set, valid[usize::from(set) - 1]) {
+            for (set, valid) in (1u8..).zip(valid) {
+                if let Some(a) = weapon_set_checkbox(ui, build, &g, set, valid) {
                     action = Some(a);
                 }
             }
@@ -321,20 +321,21 @@ fn compare_toggle(build: &BuildState, settings: &Settings, header: &str, toggle:
         .collect()
 }
 
-/// `IsSocketGroupWeaponSetValid` for both sets; every set is valid before the first
-/// calculation.
-pub(super) fn weapon_set_validity(build: &mut BuildState, group: &GroupRef) -> [bool; 2] {
-    let Some(env) = build.env.clone() else { return [true, true] };
+/// `IsSocketGroupWeaponSetValid` for each available set (set 3's checkbox is only shown
+/// with three sets); every set is valid before the first calculation.
+pub(super) fn weapon_set_validity(build: &mut BuildState, group: &GroupRef) -> Vec<bool> {
+    let count = build.weapon_set_count();
+    let Some(env) = build.env.clone() else { return vec![true; usize::from(count)] };
     let calc = build.calc.clone();
     let revision = build.revision;
-    [1, 2].map(|set| build.weapon_sets.is_valid(&calc, &env, revision, group, set))
+    (1..=count).map(|set| build.weapon_sets.is_valid(&calc, &env, revision, group, set)).collect()
 }
 
-/// "Set 1:" / "Set 2:", locked for skills granted by a weapon slot and for skills that
+/// "Set 1:" to "Set 3:", locked for skills granted by a weapon slot and for skills that
 /// reserve Spirit in every set, red and disabled in a set the skill cannot be used in.
 fn weapon_set_checkbox(ui: &mut Ui, build: &BuildState, group: &SocketGroup, set: u8, valid: bool) -> Option<DetailAction> {
     let locked = is_locked(&build.calc, group);
-    let mut state = if set == 1 { group.set1 } else { group.set2 };
+    let mut state = group.in_weapon_set(set);
     let shown_valid = if locked {
         state
     } else {
@@ -344,7 +345,7 @@ fn weapon_set_checkbox(ui: &mut Ui, build: &BuildState, group: &SocketGroup, set
     let label = colored_job(&label, egui::FontId::proportional(14.0), ui.visuals().text_color());
     let response = ui.add_enabled(weapon_set_editable(build, group, valid), egui::Checkbox::new(&mut state, label));
     let tip = if group.forced_both {
-        Some("This skill reserves Spirit in all weapon sets and must be enabled in both sets.".to_string())
+        Some("This skill reserves Spirit in all weapon sets and must be enabled in all sets.".to_string())
     } else if locked {
         let text = if group.source.as_deref() == Some("Default Attack") {
             "Default attack skills can only be used in the weapon set that grants them."
@@ -365,7 +366,7 @@ fn weapon_set_checkbox(ui: &mut Ui, build: &BuildState, group: &SocketGroup, set
     response.changed().then_some(DetailAction::Group(GroupEdit::Set(set, state)))
 }
 
-/// `set1Enabled` / `set2Enabled`'s `enabled` function for a set the skill is `valid` in.
+/// `set1Enabled` to `set3Enabled`'s `enabled` function for a set the skill is `valid` in.
 pub(super) fn weapon_set_editable(build: &BuildState, group: &SocketGroup, valid: bool) -> bool {
     !is_locked(&build.calc, group) && !group.forced_both && valid
 }

@@ -8,6 +8,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use pob_build::BuildDocument;
 use pob_calc::model::{GemInstance, GroupRef};
 use pob_engine::weapon_sets::Validate;
 use pob_items::Item;
@@ -43,9 +44,9 @@ fn equip(build: &mut BuildState, slot: &str, id: i64) {
     build.rebuild();
 }
 
-fn use_second_weapon_set(build: &mut BuildState, second: bool) {
+fn select_weapon_set(build: &mut BuildState, weapon_set: u8) {
     let set_id = build.doc.items.active_item_set_id;
-    build.doc.items.item_sets.get_mut(&set_id).expect("active item set").use_second_weapon_set = second;
+    build.doc.items.item_sets.get_mut(&set_id).expect("active item set").weapon_set = weapon_set;
     build.rebuild();
 }
 
@@ -153,7 +154,7 @@ fn keeps_both_sets_default_attacks_and_treats_a_quiver_as_unarmed() {
     insert_gem(&build, &attack, "Minion Pact I");
     let main_label = build.calc.socket_group(build.main_socket_group()).and_then(|g| g.borrow().display_label.clone());
 
-    use_second_weapon_set(&mut build, true);
+    select_weapon_set(&mut build, 2);
     let attack = group_in_slot(&build, "Weapon 1").expect("set 1 default attack is kept");
     assert_eq!(gem_names(&attack), ["Bow Shot", "Minion Pact I"]);
     let main = build.calc.socket_group(build.main_socket_group()).and_then(|g| g.borrow().display_label.clone());
@@ -164,7 +165,7 @@ fn keeps_both_sets_default_attacks_and_treats_a_quiver_as_unarmed() {
     assert!(group_in_slot(&build, "Weapon 1").is_none());
 
     set_selection(&mut build.doc.items, "Weapon 1", bow);
-    use_second_weapon_set(&mut build, false);
+    select_weapon_set(&mut build, 1);
     let restored = group_in_slot(&build, "Weapon 1").expect("restored default attack");
     assert_eq!(&gem_names(&restored)[..2], ["Bow Shot", "Minion Pact I"]);
 }
@@ -399,7 +400,7 @@ fn labels_the_main_skill_s_weapon_set_in_the_side_bar_calcs_tab_and_comparison()
     edit::edit_group(&mut build, &group, GroupEdit::Set(1, false));
 
     assert_eq!(build.env.as_ref().expect("calculated").weapon_set.get(), 2);
-    assert!(!build.doc.items.active_item_set().expect("item set").use_second_weapon_set);
+    assert_eq!(build.doc.items.active_item_set().expect("item set").weapon_set, 1);
     assert_eq!(super::main_skill_heading(&build), "Main Skill: Set 2");
     assert_eq!(crate::tabs::calcs::socket_group_label(&build), "Socket Group: Set 2");
 
@@ -407,4 +408,94 @@ fn labels_the_main_skill_s_weapon_set_in_the_side_bar_calcs_tab_and_comparison()
     let comparison = crate::tabs::compare::entry::CompareEntry::from_xml(&build.doc.save(), "Set 2 comparison").expect("comparison imports");
     assert_eq!(comparison.state.env.as_ref().expect("comparison calculated").weapon_set.get(), 2);
     assert_eq!(crate::tabs::calcs::socket_group_label(&comparison.state), "Socket Group: Set 2");
+}
+
+/// `findGemGroup(name)`: the group whose first gem is `name`.
+fn group_with_first_gem(build: &BuildState, name: &str) -> Option<GroupRef> {
+    build.calc.socket_groups().into_iter().find(|g| g.borrow().gem_list.first().is_some_and(|gem| gem.borrow().name_spec == name))
+}
+
+fn weapon_sets(group: &GroupRef) -> [bool; 3] {
+    let g = group.borrow();
+    [g.set1, g.set2, g.set3]
+}
+
+fn reconcile(build: &mut BuildState, group: &GroupRef) {
+    let (calc, env, revision) = (build.calc.clone(), build.env.clone().expect("calculated"), build.revision);
+    build.weapon_sets.reconcile(&calc, &env, revision, &Validate::Group(group.clone()));
+}
+
+fn set_main_group(build: &mut BuildState, group: &GroupRef) {
+    let index = build.calc.skills_tab.borrow().index_of(group).expect("index");
+    edit::set_main_group(build, index - 1);
+}
+
+#[test]
+fn supports_a_third_weapon_set_from_gain_an_additional_weapon_set() {
+    use super::clipboard::group_weapon_set_label;
+
+    let mut build = new_build();
+    let bow = add_item(&mut build, "New Item\nCrude Bow");
+    let staff = add_item(&mut build, "New Item\nRazor Quarterstaff\nGrants Skill: Level 15 Malice");
+    set_selection(&mut build.doc.items, "Weapon 1", bow);
+    equip(&mut build, "Weapon 1 Set 3", staff);
+    let mut tab = SkillsTab::default();
+    tab.paste(&mut build, "Falling Thunder 20/0  1");
+    tab.paste(&mut build, "Fireball 20/0  1");
+    recalculate(&mut build);
+    assert_eq!(build.weapon_set_count(), 2);
+    assert!(group_in_slot(&build, "Weapon 1 Set 3").is_none());
+    assert!(group_with_first_gem(&build, "Malice").is_none());
+
+    build.doc.config.active_mut().custom_mods[0].text = "Gain an additional Weapon Set".into();
+    build.rebuild();
+    assert_eq!(build.weapon_set_count(), 3);
+    assert!(group_with_first_gem(&build, "Quarterstaff Strike").is_some());
+    assert_eq!(group_weapon_set_label(group_with_first_gem(&build, "Malice").as_ref(), 3), "Set 3");
+
+    let group = group_with_first_gem(&build, "Falling Thunder").expect("Falling Thunder group");
+    reconcile(&mut build, &group);
+    assert_eq!(weapon_sets(&group), [false, false, true], "only set 3 has a quarterstaff");
+    set_main_group(&mut build, &group);
+    assert_eq!(build.env.as_ref().expect("calculated").weapon_set.get(), 3);
+    let group = group_with_first_gem(&build, "Falling Thunder").expect("Falling Thunder group");
+    assert_eq!(group_weapon_set_label(Some(&group), 3), "Set 3");
+
+    let club = add_item(&mut build, "New Item\nWooden Club");
+    equip(&mut build, "Weapon 1 Swap", club);
+    tab.paste(&mut build, "Boneshatter 20/0  1");
+    recalculate(&mut build);
+    let boneshatter = group_with_first_gem(&build, "Boneshatter").expect("Boneshatter group");
+    reconcile(&mut build, &boneshatter);
+    assert_eq!(group_weapon_set_label(Some(&boneshatter), 3), "Set 2");
+    let group = group_with_first_gem(&build, "Falling Thunder").expect("Falling Thunder group");
+    group.borrow_mut().include_in_full_dps = true;
+    boneshatter.borrow_mut().include_in_full_dps = true;
+    let bow_shot = group_with_first_gem(&build, "Bow Shot").expect("Bow Shot group");
+    set_main_group(&mut build, &bow_shot);
+    let env = build.env.clone().expect("calculated");
+    assert_eq!(env.weapon_set.get(), 1, "Full DPS with set 1 active pulls in skills from both other sets");
+    let set_envs = env.weapon_set_envs.borrow();
+    assert!(set_envs.as_ref().is_some_and(|envs| envs.contains_key(&2) && envs.contains_key(&3)));
+    let skill_dps = build.stats.player.output.get("SkillDPS").and_then(pob_core::Value::as_table).expect("SkillDPS");
+    let names: Vec<String> = skill_dps.seq.iter().map(|s| s.get("name").to_lua_string()).collect();
+    assert!(names.iter().any(|n| n == "Boneshatter") && names.iter().any(|n| n == "Falling Thunder"), "{names:?}");
+
+    let fireball = group_with_first_gem(&build, "Fireball").expect("Fireball group");
+    {
+        let mut g = fireball.borrow_mut();
+        (g.set1, g.set2) = (false, false);
+    }
+    recalculate(&mut build);
+    select_weapon_set(&mut build, 1);
+    let reloaded = BuildState::from_doc(BuildDocument::load(&build.doc.save()).unwrap(), None, "reload".into(), String::new()).unwrap();
+    let fireball = group_with_first_gem(&reloaded, "Fireball").expect("Fireball group");
+    let [set1, _, set3] = weapon_sets(&fireball);
+    assert!(!set1 && set3, "loading with set 1 active must not widen groups restricted to set 3");
+
+    select_weapon_set(&mut build, 3);
+    let reloaded = BuildState::from_doc(BuildDocument::load(&build.doc.save()).unwrap(), None, "reload".into(), String::new()).unwrap();
+    let set = reloaded.doc.items.active_item_set().expect("item set");
+    assert_eq!(set.weapon_set, 3);
+    assert_eq!(set.slot("Weapon 1 Set 3").and_then(|s| s.item_id), Some(staff as f64));
 }

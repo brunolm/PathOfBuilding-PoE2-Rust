@@ -397,5 +397,5 @@ pub(crate) fn mouse_button_pressed(ui: &Ui) -> bool {
 /// `socketGroupRow.label`: "Socket Group: " and the weapon set of the group the tab shows.
 pub(crate) fn socket_group_label(build: &BuildState) -> String {
     let group = build.calc.socket_group(selectors::skill_number(build));
-    format!("Socket Group: {}", group_weapon_set_label(group.as_ref()))
+    format!("Socket Group: {}", group_weapon_set_label(group.as_ref(), build.weapon_set_count()))
 }

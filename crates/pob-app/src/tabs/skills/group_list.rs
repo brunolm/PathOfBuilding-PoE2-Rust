@@ -28,11 +28,13 @@ pub enum ListAction {
 }
 
 /// `slot_map`: the icon of each item slot a group can come from.
-const SLOT_ICONS: [(&str, &str); 17] = [
+const SLOT_ICONS: [(&str, &str); 19] = [
     ("Weapon 1", "icon_weapon.png"),
     ("Weapon 2", "icon_weapon_2.png"),
     ("Weapon 1 Swap", "icon_weapon_swap.png"),
     ("Weapon 2 Swap", "icon_weapon_2_swap.png"),
+    ("Weapon 1 Set 3", "icon_weapon_swap.png"),
+    ("Weapon 2 Set 3", "icon_weapon_2_swap.png"),
     ("Bow", "icon_bow.png"),
     ("Quiver", "icon_quiver.png"),
     ("Shield", "icon_shield.png"),

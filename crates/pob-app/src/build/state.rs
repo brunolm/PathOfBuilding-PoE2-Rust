@@ -322,6 +322,14 @@ impl BuildState {
         Ok(doc.save())
     }
 
+    /// `itemsTab:GetWeaponSetCount()`: 3 while set 3 is selected or the last calculation
+    /// has "Gain an additional Weapon Set", otherwise 2.
+    pub fn weapon_set_count(&self) -> u8 {
+        let selected = self.doc.items.active_item_set().map_or(1, |s| s.weapon_set);
+        let additional = self.env.as_ref().is_some_and(|env| env.mod_db.flag(None, &["AdditionalWeaponSet"]));
+        if selected == 3 || additional { 3 } else { 2 }
+    }
+
     /// The main socket group (1-based) the side bar shows.
     pub fn main_socket_group(&self) -> usize {
         self.calc.main_socket_group.get()

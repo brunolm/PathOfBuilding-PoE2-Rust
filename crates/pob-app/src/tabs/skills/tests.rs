@@ -374,7 +374,7 @@ fn copied_groups_paste_back() {
         .expect("Lua copy");
     let build = load_rust_build(&oracle, "copy");
     let group = group_at(&build, 0).expect("first group");
-    let text = copy_text(&group.borrow());
+    let text = copy_text(&group.borrow(), build.weapon_set_count());
     assert_eq!(text, lua.as_str().expect("copied text"));
 
     let pasted = parse_paste(&text).expect("the copied text pastes");

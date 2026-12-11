@@ -126,13 +126,14 @@ fn physical_resist(ctx: &Ctx, cfg: &ModCfg, hit_avg: f64) -> f64 {
     if ctx.mod_db.get_condition("CanArmourBreakBelowZero", c, false) {
         let config_armour = enemy_db.sum(ModType::Base, Some(&ModCfg::source("Config")), &["Armour"]);
         enemy_armour_min = -config_armour;
-        // Replacing keeps the max armour break mod from doubling up across passes.
-        enemy_db.replace_mod(
-            Mod::new("Armour", ModType::Override, -config_armour)
-                .with_source("ArmourBreak")
-                .with_tag(ModTag::new(TagType::Condition).with("var", "ArmourBrokenBelowZeroMax"))
-                .with_tag(ModTag::new(TagType::GlobalEffect).with("effectType", "Debuff").with("effectName", "ArmourBreak")),
-        );
+        if enemy_db.get_condition("ArmourBrokenBelowZeroMax", None, false) && enemy_db.override_value(None, &["Armour"]).is_nil() {
+            enemy_db.add_mod(
+                Mod::new("Armour", ModType::Override, enemy_armour_min)
+                    .with_source("ArmourBreak")
+                    .with_tag(ModTag::new(TagType::Condition).with("var", "ArmourBrokenBelowZeroMax"))
+                    .with_tag(ModTag::new(TagType::GlobalEffect).with("effectType", "Debuff").with("effectName", "ArmourBreak")),
+            );
+        }
     }
     let mut enemy_armour = enemy_db.override_num(None, &["Armour"]).unwrap_or_else(|| val(enemy_db, "Armour", None).max(enemy_armour_min));
     let chance_ignore_enemy_armour = (sml.sum(ModType::Base, c, &["ChanceToIgnoreEnemyArmour"]) / 100.0).min(1.0);

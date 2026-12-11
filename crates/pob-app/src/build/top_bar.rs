@@ -58,7 +58,7 @@ fn point_display(ui: &mut Ui, screen: &mut BuildScreen) {
     let response = ui.add(egui::Label::new(job).sense(egui::Sense::click())).on_hover_text(plain_text(&screen.progress.tooltip));
     if response.clicked() {
         let mode = screen.state.spec().alloc_mode;
-        screen.state.spec_mut().alloc_mode = (mode + 1) % 3;
+        screen.state.spec_mut().alloc_mode = (mode + 1) % (screen.state.weapon_set_count() + 1);
     }
 }
 

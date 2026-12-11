@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
+use pob_core::common::base_weapon_slot_name;
 use pob_core::{Mod, ModType, TagType, Value};
 use pob_tree::NodeId;
 
@@ -77,8 +78,13 @@ fn collect_slot_items(env: &Env, pass: &ItemPass<'_>) -> BTreeMap<String, ItemRe
     let over = env.over.borrow().clone();
     let items_tab = &env.build.items_tab;
     let weapon_set = env.weapon_set.get();
+    let weapon_set_count =
+        items_tab.weapon_set_count(Some(&env.mod_db)).max(items_tab.weapon_set_count(Some(pass.nodes_mods_list)));
     for slot in &items_tab.ordered_slots {
         let mut slot_name = slot.slot_name.clone();
+        if slot.weapon_set.is_some_and(|s| s > weapon_set_count) {
+            continue;
+        }
         if slot_name == "Ring 3" && !pass.nodes_mods_list.flag(None, &["AdditionalRingSlot"]) {
             continue;
         }
@@ -104,8 +110,8 @@ fn collect_slot_items(env: &Env, pass: &ItemPass<'_>) -> BTreeMap<String, ItemRe
         if slot.weapon_set.is_some_and(|s| s != weapon_set) {
             continue;
         }
-        if slot.weapon_set == Some(2) && weapon_set == 2 {
-            slot_name = slot_name.replace(" Swap", "");
+        if slot.weapon_set.is_some() {
+            slot_name = base_weapon_slot_name(&slot_name);
         }
         if let Some(node_id) = slot.node_id {
             if !env.is_allocated(node_id) {
@@ -590,8 +596,11 @@ fn merge_item_mods(
     let item_db = &env.item_mod_db;
     let socketed_in = |m: &ModRef| m.tags.iter().any(|t| t.ty == TagType::SocketedIn);
     let talisman = item.item_type == "Amulet" && env.alloc_node(39935).is_some_and(|n| n.dn() == "Necromantic Talisman");
-    let wand_effect_inc = pass.nodes_mods_list.sum(ModType::Inc, None, &["EffectOfBonusesFromWand"])
-        + env.mod_db.sum(ModType::Inc, None, &["EffectOfBonusesFromWand"]);
+    let wand_effect = (item.item_type == "Wand").then(|| {
+        let names = ["EffectOfBonusesFromWand"];
+        let inc = pass.nodes_mods_list.sum(ModType::Inc, None, &names) + env.mod_db.sum(ModType::Inc, None, &names);
+        (1.0 + inc / 100.0) * pass.nodes_mods_list.more(None, &names) * env.mod_db.more(None, &names)
+    });
     let focus_effect = calc_tools::mod_mult(pass.nodes_mods_list, None, &["EffectOfBonusesFromFocus"]);
     if talisman {
         let list = ModStore::new_list(None);
@@ -631,12 +640,12 @@ fn merge_item_mods(
             }
         }
         *env.weapon_mod_list1.borrow_mut() = Some(list);
-    } else if item.item_type == "Wand" && wand_effect_inc != 0.0 {
+    } else if let Some(wand_effect) = wand_effect.filter(|&e| e != 1.0) {
         let combined = ModStore::new_list(None);
         for m in src_list {
             combined.merge_mod((**m).clone(), false);
         }
-        item_db.scale_add_list(&combined.mods(), scale * (1.0 + wand_effect_inc / 100.0), false);
+        item_db.scale_add_list(&combined.mods(), scale * wand_effect, false);
     } else if item.item_type == "Focus" && focus_effect != 1.0 {
         let combined = ModStore::new_list(None);
         for m in src_list {

@@ -59,7 +59,7 @@ pub fn measured_power(cx: &TipContext, item: &Item, stat: &PowerStat) -> f64 {
     let doc = &cx.build.doc.items;
     let Some(set) = doc.active_item_set() else { return f64::NEG_INFINITY };
     let Some(base) = item.base else { return f64::NEG_INFINITY };
-    let weapon_set = cx.build.env.as_ref().map_or(if set.use_second_weapon_set { 2 } else { 1 }, |e| e.weapon_set.get());
+    let weapon_set = cx.build.env.as_ref().map_or(set.weapon_set, |e| e.weapon_set.get());
     let use_full_dps = Some(stat.stat() == Some("FullDPS"));
     let item_ref = calc_item(cx.item_ctx, item);
     let spec = cx.build.spec();

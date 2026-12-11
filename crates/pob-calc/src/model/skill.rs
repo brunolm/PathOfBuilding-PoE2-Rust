@@ -39,6 +39,8 @@ pub struct Buff {
     pub apply_minions: bool,
     pub apply_allies: bool,
     pub active_skill_buff: bool,
+    /// Selfless Remnants: a remnant buff that goes to allies in presence instead of the player.
+    pub remnants_affect_allies: bool,
     pub mod_list: Vec<ModRef>,
 }
 

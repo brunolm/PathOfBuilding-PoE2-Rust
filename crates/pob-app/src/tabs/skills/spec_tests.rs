@@ -283,9 +283,9 @@ fn the_inactive_weapon_set_is_calculated_only_when_asked() {
     build.weapon_sets = Default::default();
     let (calc, env, revision) = (build.calc.clone(), build.env.clone().expect("calculated"), build.revision);
     build.weapon_sets.cache_env(&calc, Some(&env), revision);
-    assert_eq!(build.weapon_sets.cached(&group), [Some(true), None]);
+    assert_eq!(build.weapon_sets.cached(&group), [Some(true), None, None]);
     assert_eq!(weapon_set_validity(&mut build, &group), [true, true]);
-    assert_eq!(build.weapon_sets.cached(&group), [Some(true), Some(true)]);
+    assert_eq!(build.weapon_sets.cached(&group), [Some(true), Some(true), None]);
 }
 
 #[test]

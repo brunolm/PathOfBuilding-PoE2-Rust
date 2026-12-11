@@ -7,6 +7,7 @@ use std::rc::Rc;
 use pob_build::sections::{ItemSet as DocItemSet, ItemSetEntry, ItemsSection};
 use pob_calc::model::{CalcItem, ItemGrantedSkill, ItemModLists, ItemRequirements, ItemSet, ItemSlot, ItemsTab, RuneChoice, table_ref};
 use pob_core::Value;
+use pob_core::common::{base_weapon_slot_name, weapon_set_slot_name};
 use pob_items::{Item, ItemContext};
 
 /// `baseSlots` from `Classes/ItemsTab.lua`.
@@ -155,17 +156,17 @@ pub fn items_tab(section: &ItemsSection, items: BTreeMap<i64, Rc<CalcItem>>, jew
         ordered.push(ItemSlot { slot_name: name, slot_num, weapon_set, node_id: None, sel_item_id, active, parent_slot: parent });
     };
     for base in BASE_SLOTS {
-        let is_weapon = base.starts_with("Weapon");
-        add(base.to_string(), is_weapon.then_some(1), None);
-        let swap = format!("{base} Swap");
-        if is_weapon {
-            add(swap.clone(), Some(2), None);
+        let parents: Vec<(String, Option<u8>)> = if base.starts_with("Weapon") {
+            (1..=3).map(|set| (weapon_set_slot_name(base, set), Some(set))).collect()
+        } else {
+            vec![(base.to_string(), None)]
+        };
+        for (name, set) in &parents {
+            add(name.clone(), *set, None);
         }
         if !JEWEL_SOCKET_PARENTS.contains(&base) {
             continue;
         }
-        let parents: Vec<(String, Option<u8>)> =
-            if is_weapon { vec![(base.to_string(), Some(1)), (swap, Some(2))] } else { vec![(base.to_string(), None)] };
         for (parent, set) in parents {
             for i in 1..=6 {
                 add(format!("{parent} Jewel Socket {i}"), set, Some(parent.clone()));
@@ -194,7 +195,7 @@ pub fn items_tab(section: &ItemsSection, items: BTreeMap<i64, Rc<CalcItem>>, jew
                     ItemSetEntry::SocketUrl(_) => None,
                 })
                 .collect();
-            (*id, ItemSet { use_second_weapon_set: set.use_second_weapon_set, slots })
+            (*id, ItemSet { weapon_set: set.weapon_set, slots })
         })
         .collect();
     ItemsTab {
@@ -203,7 +204,7 @@ pub fn items_tab(section: &ItemsSection, items: BTreeMap<i64, Rc<CalcItem>>, jew
         rune_slots: rune_slots(active),
         item_sets,
         item_set_order: section.item_set_order.clone(),
-        use_second_weapon_set: active.is_some_and(|s| s.use_second_weapon_set),
+        weapon_set: active.map_or(1, |s| s.weapon_set),
         last_weapon_flag_state: Default::default(),
     }
 }
@@ -244,9 +245,10 @@ fn rune_choice(name: &str, slot_type: &str) -> Option<RuneChoice> {
     Some(RuneChoice { name: name.to_string(), mods })
 }
 
-/// `tonumber(slotName:match("%d+$") or slotName:match("%d+"))`.
+/// `tonumber(baseWeaponSlotName(slotName):match("%d+$") or slotName:match("%d+"))`.
 fn slot_num(name: &str) -> Option<usize> {
-    let trailing: String = name.chars().rev().take_while(char::is_ascii_digit).collect::<Vec<_>>().into_iter().rev().collect();
+    let base = base_weapon_slot_name(name);
+    let trailing: String = base.chars().rev().take_while(char::is_ascii_digit).collect::<Vec<_>>().into_iter().rev().collect();
     if !trailing.is_empty() {
         return trailing.parse().ok();
     }

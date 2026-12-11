@@ -168,7 +168,7 @@ fn recalculates_skills_triggered_by_other_skills() {
         return { xml = xml, results = { F.fresh(sparkGroup, "Controlled Destruction") } }"#,
     );
     let build = load(&case);
-    spec_harness::force_alloc(&build, &[(17356, 0)]);
+    spec_harness::force_alloc(&build, &[spec_harness::AllocNode { id: 17356, alloc_mode: 0, synthetic: None, variant_effect_id: None }]);
     recalculate(&build);
     let hollow = build
         .socket_groups()

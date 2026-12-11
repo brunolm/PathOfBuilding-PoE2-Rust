@@ -248,7 +248,7 @@ fn add_node_name(t: &mut Lines, build: &BuildState, spec: &PassiveSpec, node: &S
 }
 
 /// The `tooltipHeader` of a node: its kind, ascendancy nodes as `ASCENDANCY`, and the
-/// oracle variant for nodes with an unlock constraint.
+/// oracle variant for nodes with an ascendancy-bound unlock constraint.
 fn header_kind(node: &SpecNode) -> String {
     let kind = match node.node_type() {
         NodeType::Notable | NodeType::Normal if node.ascendancy_name().is_some() => "ASCENDANCY",
@@ -258,7 +258,8 @@ fn header_kind(node: &SpecNode) -> String {
         NodeType::Keystone => "KEYSTONE",
         _ => "UNKNOWN",
     };
-    if node.base.unlock_constraint.is_some() { format!("ORACLE_{kind}") } else { kind.to_string() }
+    let oracle = node.base.unlock_constraint.as_ref().is_some_and(|c| c.ascendancy.is_some());
+    if oracle { format!("ORACLE_{kind}") } else { kind.to_string() }
 }
 
 /// `node.finalModList:Sum("BASE", nil, attrib)`; nodes the calculation skipped use their own

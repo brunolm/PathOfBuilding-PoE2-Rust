@@ -1,7 +1,9 @@
 //! The Tree tab's bottom bar and dialogs: tree selection and management, import/export
-//! links, reset, the attribute choice and the cross-class ascendancy confirmation.
+//! links, reset, the attribute and multiple choice variant choices and the cross-class
+//! ascendancy confirmation.
 
 use eframe::egui::{self, Rect, RichText, Ui};
+use pob_tree::{NodeId, NodeOption, PassiveSpec, TreeNode};
 
 use super::TreeTab;
 use super::convert;
@@ -11,6 +13,7 @@ use crate::build::state::BuildState;
 use crate::build_list::modal;
 use crate::format::{ColorCode, colored_job};
 use crate::settings::Settings;
+use crate::tabs::skills::{Tip, hover_tip};
 
 pub enum Popup {
     Import { name: String, link: String, error: Option<String> },
@@ -222,6 +225,7 @@ fn confirm_reset(ctx: &egui::Context, build: &mut BuildState) -> Option<Popup> {
 /// `TreeTabClass:ModifyAttributePopup`: picks the attribute an attribute node grants.
 pub fn attribute(ctx: &egui::Context, view: &mut TreeView, build: &mut BuildState) {
     let Some((id, alloc_mode)) = view.attribute_popup else { return };
+    let attributes = build.spec().get_unlocked_attribute_list_for_node_id(id);
     let choice_id = egui::Id::NULL.with("attribute_popup_choice");
     let mut choice: usize = ctx.data(|d| d.get_temp(choice_id)).unwrap_or(0);
     let mut allocate = false;
@@ -230,7 +234,7 @@ pub fn attribute(ctx: &egui::Context, view: &mut TreeView, build: &mut BuildStat
         ui.set_width(530.0);
         ui.horizontal(|ui| {
             ui.add_space(205.0);
-            crate::widgets::dropdown::Dropdown::new("attribute_popup_select").width(100.0).show_index(ui, &mut choice, &ATTRIBUTES);
+            crate::widgets::dropdown::Dropdown::new("attribute_popup_select").width(100.0).show_index(ui, &mut choice, &attributes);
         });
         ui.add_space(8.0);
         ui.horizontal(|ui| {
@@ -251,11 +255,11 @@ pub fn attribute(ctx: &egui::Context, view: &mut TreeView, build: &mut BuildStat
     if cancel {
         return;
     }
-    let index = choice + 1;
     let trace = view.trace_path.last().filter(|last| **last == id).map(|_| view.trace_path.clone());
     build.push_undo();
     {
         let mut spec = build.spec_mut();
+        let index = attributes.get(choice).map_or(0, |name| spec.get_attribute_index_for_node_id(id, name));
         spec.switch_attribute_node(id, index);
         spec.attribute_index = Some(index);
         let prev_alloc_mode = spec.alloc_mode;
@@ -266,8 +270,6 @@ pub fn attribute(ctx: &egui::Context, view: &mut TreeView, build: &mut BuildStat
     build.modified();
 }
 
-const ATTRIBUTES: [&str; 3] = ["Strength", "Dexterity", "Intelligence"];
-
 /// `controls.hotkeyTooltip`.
 fn attribute_hotkey_hint() -> String {
     format!(
@@ -277,6 +279,106 @@ fn attribute_hotkey_hint() -> String {
         ColorCode::Dexterity.escape(),
         ColorCode::Rare.escape()
     )
+}
+
+/// `TreeTab:ModifyVariantPopup`: picks the option of a multiple choice variant node, allocating
+/// the node when it isn't yet.
+pub fn variant(ctx: &egui::Context, view: &mut TreeView, build: &mut BuildState) {
+    let Some(id) = view.variant_popup else { return };
+    let Some(node) = build.spec().node(id).map(|n| n.base.clone()) else {
+        view.variant_popup = None;
+        return;
+    };
+    let labels = variant_labels(&node);
+    let choice_id = egui::Id::NULL.with("variant_popup_choice");
+    let mut choice: usize = ctx.data(|d| d.get_temp(choice_id)).unwrap_or_else(|| selected_variant(&build.spec(), id).unwrap_or(0));
+    let mut allocate = false;
+    let mut cancel = false;
+    modal(ctx, &format!("Choose {}", node.name), |ui| {
+        ui.set_width(530.0);
+        ui.horizontal(|ui| {
+            ui.add_space(110.0);
+            let dropdown = crate::widgets::dropdown::Dropdown::new("variant_popup_select").width(290.0);
+            let output = dropdown.show_with(ui, Some(choice), &labels, |row, index| variant_tip(row, &node, index));
+            if output.response.hovered() {
+                variant_tip(&output.response, &node, choice);
+            }
+            if let Some(chosen) = output.chosen {
+                choice = chosen;
+            }
+        });
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            ui.add_space(175.0);
+            allocate = ui.add_sized([80.0, 20.0], egui::Button::new("Allocate")).clicked() || crate::widgets::popup::enter(ui);
+            ui.add_space(20.0);
+            cancel = ui.add_sized([80.0, 20.0], egui::Button::new("Cancel")).clicked() || crate::widgets::popup::escape(ui);
+        });
+    });
+    if !allocate && !cancel {
+        ctx.data_mut(|d| d.insert_temp(choice_id, choice));
+        return;
+    }
+    ctx.data_mut(|d| d.remove::<usize>(choice_id));
+    view.variant_popup = None;
+    if cancel {
+        return;
+    }
+    let trace = view.trace_path.last().filter(|last| **last == id).map(|_| view.trace_path.clone());
+    choose_variant(build, id, choice, trace.as_deref());
+}
+
+/// The variant dropdown's entries: option names, with their stats where names repeat.
+pub fn variant_labels(node: &TreeNode) -> Vec<String> {
+    let options = node.options.list();
+    let label = |o: &NodeOption| {
+        if options.iter().filter(|other| other.name == o.name).count() > 1 {
+            format!("{}: {}", o.name, o.content.sd.join("; "))
+        } else {
+            o.name.clone()
+        }
+    };
+    options.iter().map(label).collect()
+}
+
+/// The dropdown entry of the variant the spec has chosen for node `id`.
+pub fn selected_variant(spec: &PassiveSpec, id: NodeId) -> Option<usize> {
+    let effect_id = spec.hash_overrides.get(&id)?.variant_effect_id;
+    spec.node(id)?.base.options.list().iter().position(|o| o.effect_id == effect_id)
+}
+
+/// The tooltip of variant option `index`: its stat lines.
+pub fn variant_tip_lines(node: &TreeNode, index: usize) -> Vec<String> {
+    let Some(option) = node.options.list().get(index) else { return Vec::new() };
+    option.content.sd.iter().map(|line| format!("^7{line}")).collect()
+}
+
+fn variant_tip(response: &egui::Response, node: &TreeNode, index: usize) {
+    let mut tip = Tip::default();
+    for line in variant_tip_lines(node, index) {
+        tip.line(16.0, line);
+    }
+    if !tip.lines.is_empty() {
+        hover_tip(response, &tip);
+    }
+}
+
+/// The "Allocate" button: switches node `id` to option `index`, then allocates the node, or
+/// rebuilds the paths when it already is.
+pub fn choose_variant(build: &mut BuildState, id: NodeId, index: usize, trace: Option<&[NodeId]>) {
+    let effect_id = build.spec().node(id).filter(|n| n.base.is_multiple_choice_variant).and_then(|n| n.base.options.list().get(index)?.effect_id);
+    let Some(effect_id) = effect_id else { return };
+    build.push_undo();
+    {
+        let mut spec = build.spec_mut();
+        spec.switch_variant_node(id, effect_id);
+        if spec.is_allocated(id) {
+            spec.build_all_depends_and_paths();
+        } else {
+            spec.alloc_node(id, trace);
+        }
+    }
+    build.modified();
 }
 
 pub fn class_confirm(ctx: &egui::Context, view: &mut TreeView, build: &mut BuildState) {

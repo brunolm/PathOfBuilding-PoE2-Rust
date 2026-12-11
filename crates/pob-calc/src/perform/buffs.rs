@@ -8,7 +8,7 @@ use pob_core::{Mod, ModType, SkillType, Value};
 
 use super::actor::get_cached_output_value;
 use super::minion_buffs::minion_skill_buffs;
-use super::skill_buffs::apply_skill_buff;
+use super::skill_buffs::{apply_skill_buff, skill_buffs};
 use super::{Ctx, src_mod};
 use crate::calc_tools::converted_mod_tags;
 use crate::calcs::cache_skill_uuid;
@@ -81,8 +81,7 @@ pub(super) fn combine(ctx: &mut Ctx) {
     let mut applied_combustion = false;
     let mut warcry_list = BTreeSet::new();
     for skill in env.player.active_skills() {
-        let buffs = skill.buff_list.borrow().clone();
-        for buff in &buffs {
+        for buff in &skill_buffs(ctx, &skill) {
             apply_skill_buff(ctx, &skill, buff, &mut warcry_list);
         }
         skill_side_effects(ctx, &skill, &mut applied_combustion);

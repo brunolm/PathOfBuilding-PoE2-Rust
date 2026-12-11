@@ -534,6 +534,7 @@ fn setup_skills(env: &Env, over: &Override, motes: &mut MoteCount) -> Option<Ove
         return Some(next);
     }
     skills::ensure_main_skill(env);
+    skills::set_grenade_weapon_rule(env);
     skills::build_skill_mod_lists(env);
     if !over.skip_weapon_set_contexts {
         build_weapon_set_context(env, over);
@@ -541,28 +542,50 @@ fn setup_skills(env: &Env, over: &Override, motes: &mut MoteCount) -> Option<Ove
     None
 }
 
-/// Rebuilds groups assigned only to the other weapon set in that set's context, and
-/// swaps the two environments' skills for those groups.
+/// Rebuilds groups assigned only to other weapon sets in those sets' contexts, and
+/// swaps the environments' skills for those groups.
 fn build_weapon_set_context(env: &Env, over: &Override) {
-    let other = env.build.socket_groups().iter().enumerate().find_map(|(i, group)| {
+    let weapon_set_count = env.build.items_tab.weapon_set_count(Some(&env.mod_db));
+    let mut other_set_main_groups: BTreeMap<u8, usize> = BTreeMap::new();
+    for (i, group) in env.build.socket_groups().iter().enumerate() {
         let g = group.borrow();
+        let set = g.using_skill_set.unwrap_or(1);
         let other_set = g.enabled
             && g.using_skill_set != Some(env.weapon_set.get())
+            && set <= weapon_set_count
+            && !other_set_main_groups.contains_key(&set)
             && (g.source.as_deref() != Some("Default Attack") || g.gem_list.len() > 1 || g.include_in_full_dps);
-        other_set.then(|| (g.using_skill_set.unwrap_or(1), i + 1))
-    });
-    let Some((other_set, main_group)) = other else { return };
-    let mut context = over.clone();
-    context.weapon_set = Some(other_set);
-    context.main_socket_group = Some(main_group);
-    context.skip_weapon_set_contexts = true;
+        if other_set {
+            other_set_main_groups.insert(set, i + 1);
+        }
+    }
+    if other_set_main_groups.is_empty() {
+        return;
+    }
     let mode = if env.mode == Mode::Calcs { Mode::Calcs } else { Mode::Calculator };
-    let set_env = Rc::new(init_env(&env.build, mode, context, None).env);
-    *env.weapon_set_validation_skill_list.borrow_mut() = Some(env.player.active_skills());
-    *set_env.weapon_set_validation_skill_list.borrow_mut() = Some(set_env.player.active_skills());
-    replace_weapon_set_active_skills(env, &set_env, other_set);
-    replace_weapon_set_active_skills(&set_env, env, env.weapon_set.get());
-    *env.weapon_set_envs.borrow_mut() = Some(BTreeMap::from([(other_set, set_env)]));
+    let mut set_envs: BTreeMap<u8, Rc<Env>> = BTreeMap::new();
+    for (other_set, main_group) in other_set_main_groups {
+        let mut context = over.clone();
+        context.weapon_set = Some(other_set);
+        context.main_socket_group = Some(main_group);
+        context.skip_weapon_set_contexts = true;
+        set_envs.insert(other_set, Rc::new(init_env(&env.build, mode, context, None).env));
+    }
+    let mut all_envs: Vec<(u8, &Env)> = set_envs.iter().map(|(set, e)| (*set, e.as_ref())).collect();
+    all_envs.push((env.weapon_set.get(), env));
+    // Preserve the uncomposed lists for checkbox validation; the composed lists below
+    // intentionally replace groups with their assigned-set versions.
+    for (_, set_env) in &all_envs {
+        *set_env.weapon_set_validation_skill_list.borrow_mut() = Some(set_env.player.active_skills());
+    }
+    for (target_set, target) in &all_envs {
+        for (source_set, source) in &all_envs {
+            if source_set != target_set {
+                replace_weapon_set_active_skills(target, source, *source_set);
+            }
+        }
+    }
+    *env.weapon_set_envs.borrow_mut() = Some(set_envs);
 }
 
 /// `replaceWeaponSetActiveSkills(targetEnv, sourceEnv, sourceSet)`.

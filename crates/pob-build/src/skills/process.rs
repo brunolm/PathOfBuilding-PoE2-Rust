@@ -25,19 +25,17 @@ impl SkillsTab {
         let locked_set = (group.source_item.is_some() || group.source.as_deref() == Some("Default Attack"))
             .then(|| group.slot.as_deref().and_then(slot_weapon_set))
             .flatten();
-        match locked_set {
-            Some(set) => {
-                group.set1 = set != 2;
-                group.set2 = set != 1;
-            }
-            None => {
-                group.set1 = group.forced_both || group.set1;
-                group.set2 = group.forced_both || group.set2;
-            }
+        let forced_both = group.forced_both;
+        for (set, enabled) in (1..=3).zip(group.weapon_sets_mut()) {
+            *enabled = match locked_set {
+                Some(locked) => locked == set,
+                None => forced_both || *enabled,
+            };
         }
-        if !group.set1 && !group.set2 {
-            group.set1 = true;
-            group.set2 = true;
+        if !group.weapon_sets().contains(&true) {
+            for enabled in group.weapon_sets_mut() {
+                *enabled = true;
+            }
         }
     }
 
@@ -229,12 +227,14 @@ pub fn gem_stat_requirement(level: f64, multi: f64, is_support: bool) -> f64 {
 }
 
 /// The weapon set a slot belongs to (`itemsTab.slots[name].weaponSet`): the weapon
-/// slots and their six jewel sockets are set 1, their swap counterparts set 2.
+/// slots and their six jewel sockets are set 1, their " Swap" counterparts set 2 and
+/// their " Set 3" counterparts set 3.
 pub fn slot_weapon_set(slot: &str) -> Option<u8> {
     let rest = slot.strip_prefix("Weapon 1").or_else(|| slot.strip_prefix("Weapon 2"))?;
-    let (set, rest) = match rest.strip_prefix(" Swap") {
-        Some(rest) => (2, rest),
-        None => (1, rest),
+    let (set, rest) = match (rest.strip_prefix(" Swap"), rest.strip_prefix(" Set 3")) {
+        (Some(rest), _) => (2, rest),
+        (_, Some(rest)) => (3, rest),
+        _ => (1, rest),
     };
     let is_jewel_socket =
         rest.strip_prefix(" Jewel Socket ").is_some_and(|n| matches!(n, "1" | "2" | "3" | "4" | "5" | "6"));
@@ -316,6 +316,8 @@ mod tests {
         assert_eq!(slot_weapon_set("Weapon 2 Swap"), Some(2));
         assert_eq!(slot_weapon_set("Weapon 1 Jewel Socket 6"), Some(1));
         assert_eq!(slot_weapon_set("Weapon 2 Swap Jewel Socket 1"), Some(2));
+        assert_eq!(slot_weapon_set("Weapon 1 Set 3"), Some(3));
+        assert_eq!(slot_weapon_set("Weapon 2 Set 3 Jewel Socket 4"), Some(3));
         assert_eq!(slot_weapon_set("Weapon 1 Jewel Socket 7"), None);
         assert_eq!(slot_weapon_set("Helmet"), None);
     }
@@ -331,15 +333,19 @@ mod tests {
         };
         let mut g = group("Weapon 1 Swap", Some("Default Attack"), true, false);
         SkillsTab::process_socket_group(&mut g);
-        assert_eq!((g.set1, g.set2), (false, true));
+        assert_eq!(g.weapon_sets(), [false, true, false]);
+
+        let mut g = group("Weapon 1 Set 3", Some("Default Attack"), true, true);
+        SkillsTab::process_socket_group(&mut g);
+        assert_eq!(g.weapon_sets(), [false, false, true]);
 
         let mut g = group("Weapon 1 Swap", None, true, false);
         SkillsTab::process_socket_group(&mut g);
-        assert_eq!((g.set1, g.set2), (true, false));
+        assert_eq!(g.weapon_sets(), [true, false, false]);
 
         let mut g = group("Helmet", Some("Default Attack"), false, false);
         SkillsTab::process_socket_group(&mut g);
-        assert_eq!((g.set1, g.set2), (true, true));
+        assert_eq!(g.weapon_sets(), [true, true, true]);
     }
 
     #[test]

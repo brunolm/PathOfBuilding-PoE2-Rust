@@ -37,7 +37,6 @@ pub fn run(ctx: &Ctx) -> Result<()> {
         data: &data,
         nodes: by_key(field(&data, "nodes")),
         overrides: by_key(field(&data, "skillOverrides")),
-        edges: items(field(&data, "edges")),
         tree: Tree::default(),
         asc_names: HashMap::new(),
         asc_groups: HashMap::new(),
@@ -57,7 +56,11 @@ pub fn run(ctx: &Ctx) -> Result<()> {
 
     let Gen { mut tree, asc_groups, orbit_max, .. } = g;
     tree::set_orbit_constants(&mut tree, &orbit_max);
-    tree::position_ascendancies(ctx, &mut tree, &class_start_ids, &asc_groups);
+    tree::position_ascendancies(&mut tree, &class_start_ids, &asc_groups, |internal_id| {
+        // Ascendancy.dat's distanceTree is 1332 for every ascendancy up to 0.5; the export can run without GGPK data.
+        let row = ctx.store.try_dat("ascendancy").and_then(|t| t.get_row_str("Id", internal_id));
+        row.and_then(|r| r.get("distanceTree").as_num()).unwrap_or(1332.0)
+    });
     let replacements: Vec<(String, String)> = ASCENDANCY_REPLACEMENTS.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
     tree::fix_replacements(&mut tree, &replacements, true);
 
@@ -74,7 +77,6 @@ struct Gen<'a> {
     /// `data.nodes` / `data.skillOverrides` by their (string) keys.
     nodes: HashMap<&'a str, &'a Lit>,
     overrides: HashMap<&'a str, &'a Lit>,
-    edges: Vec<&'a Lit>,
     tree: Tree,
     /// `ascendancySearchNameById`.
     asc_names: HashMap<String, String>,
@@ -200,15 +202,16 @@ impl Gen<'_> {
         let get = |k: &str| field(node, k).clone();
         let asc_id = field(node, "ascendancyId");
         let asc_name = truthy(asc_id).then(|| self.asc_names.get(&lua_string(asc_id)).cloned()).flatten();
+        let name = escape_ggg_string(field(node, "name").as_str().unwrap_or_default());
         let mut f = LitTable::default();
         for (key, v) in [
             ("group", get("group")),
             ("orbit", get("orbit")),
             ("skill", Lit::Num(node_id)),
-            ("stringId", get("id")),
+            ("stringId", s(&name)),
             ("orbitIndex", get("orbitIndex")),
             ("icon", get("icon")),
-            ("name", s(escape_ggg_string(field(node, "name").as_str().unwrap_or_default()))),
+            ("name", s(name)),
             ("isNotable", get("isNotable")),
             ("isKeystone", get("isKeystone")),
             ("isOnlyImage", get("isMastery")),
@@ -216,6 +219,7 @@ impl Gen<'_> {
             ("isAscendancyStart", get("isAscendancyStart")),
             ("isMultipleChoice", get("isMultipleChoice")),
             ("isMultipleChoiceOption", get("isMultipleChoiceOption")),
+            ("isMultipleChoiceVariant", get("isMultipleChoiceVariant")),
             ("isFreeAllocate", get("isFree")),
             ("ascendancyName", tree::opt_s(asc_name.as_deref())),
         ] {
@@ -268,7 +272,9 @@ impl Gen<'_> {
         if stats.iter().any(|stat| lua_string(stat).starts_with("Body Armour grants ")) {
             set(&mut f, "applyToArmour", Lit::Bool(true));
         }
-        set(&mut f, "stats", described(stats));
+        if !stats.is_empty() {
+            set(&mut f, "stats", described(stats));
+        }
         if let Some(recipe) = items_opt(field(node, "recipe")) {
             // Oils are named by item id: ConcentratedLiquidSuffering is Suffering.
             let oils = recipe.into_iter().map(|oil| {
@@ -299,17 +305,14 @@ impl Gen<'_> {
             }
             set(&mut f, "options", arr(options));
         }
-        let connections = self.connections(node, node_id)?;
-        set(&mut f, "connections", arr(connections));
+        if truthy(field(node, "isMultipleChoiceVariant")) {
+            let options = self.variant_options(node, node_id)?;
+            set(&mut f, "options", arr(options));
+        }
+        set(&mut f, "connections", arr(self.connections(node)));
         let constraint = field(node, "unlockConstraint");
         if *constraint != Lit::Nil {
-            set(&mut f, "connectionArt", s("CharacterPlanned"));
-            let asc = self.asc_names.get(&lua_string(field(constraint, "ascendancy"))).cloned();
-            let unlock = obj([("ascendancy", tree::opt_s(asc.as_deref())), ("nodes", field(constraint, "nodes").clone())]);
-            set(&mut f, "unlockConstraint", unlock);
-            if !truthy(field(node, "isMastery")) {
-                set(&mut f, "nodeOverlay", overlay("OracleFrameAllocated", "OracleFrameCanAllocate", "OracleFrameUnallocated"));
-            }
+            self.set_unlock_constraint(&mut f, node, node_id);
         }
         let orbit = field(node, "orbit").as_num().expect("node orbit");
         let orbit_index = field(node, "orbitIndex").as_num().expect("node orbitIndex");
@@ -321,49 +324,81 @@ impl Gen<'_> {
         Some(())
     }
 
-    /// Outgoing connections; an arc's orbit is signed by which way it curves.
-    fn connections(&self, node: &Lit, node_id: f64) -> Option<Vec<Lit>> {
-        let outs = items(field(node, "out"));
-        let edge_ids = items(field(node, "edges"));
-        let ins = items(field(node, "in")).len() as i64;
-        let in_count = edge_ids.len() as i64 - (ins + outs.len() as i64) + ins;
-        let mut out = Vec::new();
-        for (index, out_id) in outs.into_iter().enumerate() {
-            let edge = if *field(node, "edges") == Lit::Nil {
-                // Exports from 1.0 list only the curved connections, on the node they leave.
-                let to = lua_string(out_id);
-                items(field(node, "connections")).into_iter().rfind(|c| lua_string(field(c, "to")) == to).unwrap_or(&Lit::Nil)
-            } else {
-                let slot = usize::try_from(in_count + index as i64).ok();
-                let edge_index = slot.and_then(|i| edge_ids.get(i)).and_then(|e| e.as_num()).map(|e| e as usize + 1);
-                let Some(&edge) = edge_index.and_then(|i| self.edges.get(i - 1)) else {
-                    eprintln!("Edge index {} for {} from {} not found", index + 1, lua_string(out_id), num(node_id));
-                    continue;
-                };
-                let from = field(edge, "from");
-                let from_id = if from.as_str() == Some("root") { 0.0 } else { to_number(from) };
-                if from_id != node_id || field(edge, "to").as_num() != Some(to_number(out_id)) {
-                    eprintln!("Incorrect edge for {} {}", num(node_id), lua_string(out_id));
-                    return None;
-                }
-                edge
+    /// A multiple choice variant's options, from the skill overrides of its `variantEffects`.
+    fn variant_options(&self, node: &Lit, node_id: f64) -> Option<Vec<Lit>> {
+        let mut options = Vec::new();
+        for variant in items(field(node, "variantEffects")) {
+            let effect = field(variant, "effect");
+            let Some(&o) = self.overrides.get(lua_string(effect).as_str()) else {
+                eprintln!("Variant override {} not found for node {}", lua_string(effect), num(node_id));
+                return None;
             };
+            options.push(obj([
+                ("effectId", effect.clone()),
+                ("name", s(escape_ggg_string(field(o, "name").as_str().unwrap_or_default()))),
+                ("icon", field(o, "icon").clone()),
+                ("stats", described(items(field(o, "stats")))),
+            ]));
+        }
+        Some(options)
+    }
+
+    /// Outgoing connections. Only curved edges carry arc data (in `node.connections`); an
+    /// arc's orbit is signed by which way it curves.
+    fn connections(&self, node: &Lit) -> Vec<Lit> {
+        let mut arc_by_target: HashMap<String, &Lit> = HashMap::new();
+        for conn in items(field(node, "connections")) {
+            arc_by_target.insert(lua_string(field(conn, "to")), conn);
+        }
+        let mut out = Vec::new();
+        for out_id in items(field(node, "out")) {
             let target = self.node(out_id);
             if target.is_some_and(|t| *field(t, "id") == Lit::Nil) {
                 eprintln!("Ignoring Out NodeId {}", lua_string(out_id));
                 continue;
             }
             let mut orbit = 0.0;
-            if let Some(o) = field(edge, "orbit").as_num() {
-                orbit = if o == 0.0 && !truthy(field(edge, "orbitX")) && !truthy(field(edge, "orbitY")) {
+            let arc = arc_by_target.get(&lua_string(out_id)).copied();
+            if let Some(arc) = arc
+                && let Some(o) = field(arc, "orbit").as_num()
+            {
+                orbit = if o == 0.0 && !truthy(field(arc, "orbitX")) && !truthy(field(arc, "orbitY")) {
                     f64::from(0x7FFF_FFFF)
                 } else {
-                    (o + 1.0) * arc_direction(node, target.expect("connected node"), edge)
+                    (o + 1.0) * arc_direction(node, target.expect("connected node"), arc)
                 };
             }
             out.push(obj([("id", Lit::Num(to_number(out_id))), ("orbit", Lit::Num(orbit))]));
         }
-        Some(out)
+        out
+    }
+
+    /// The unlock constraint, keeping only nodes present in the export; Oracle art only for
+    /// ascendancy-bound constraints.
+    fn set_unlock_constraint(&self, f: &mut LitTable, node: &Lit, node_id: f64) {
+        let constraint = field(node, "unlockConstraint");
+        let mut nodes = Vec::new();
+        for id in items(field(constraint, "nodes")) {
+            let exists = self.nodes.get(lua_string(id).as_str()).is_some_and(|t| *field(t, "id") != Lit::Nil);
+            if !exists {
+                eprintln!("Dropping missing unlockConstraint node {} for {}", lua_string(id), num(node_id));
+                continue;
+            }
+            nodes.push(id.clone());
+        }
+        if nodes.is_empty() {
+            return;
+        }
+        let ascendancy = field(constraint, "ascendancy");
+        let asc = self.asc_names.get(&lua_string(ascendancy)).cloned();
+        set(f, "unlockConstraint", obj([("ascendancy", tree::opt_s(asc.as_deref())), ("nodes", arr(nodes))]));
+        if !truthy(ascendancy) {
+            return;
+        }
+        set(f, "connectionArt", s("CharacterPlanned"));
+        if !truthy(field(node, "isMastery")) {
+            set(f, "nodeOverlay", overlay("OracleFrameAllocated", "OracleFrameCanAllocate", "OracleFrameUnallocated"));
+        }
     }
 
     /// Class and ascendancy `overridePairs`: nodes that become another passive.

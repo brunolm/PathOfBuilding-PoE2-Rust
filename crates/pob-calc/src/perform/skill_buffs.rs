@@ -6,13 +6,68 @@ use std::rc::Rc;
 
 use pob_core::{Mod, ModType, SkillType, Value};
 
-use super::actor::{determine_curse_priority, merge_buff};
-use super::{Ctx, Curse, compact, scaled, scaled_with, src_mod, summed_extra_mods, to_refs};
+use super::actor::{determine_curse_priority, merge_buff, merge_buff_into};
+use super::{Ctx, Curse, compact, global_effect, scaled, scaled_with, src_mod, summed_extra_mods, to_refs};
 use crate::breakdown::fmt;
 use crate::calc_tools::mod_mult;
 use crate::mod_store::{ModCfg, ModRef, ModStore, StoreRef};
-use crate::model::{Buff, ExportedBuff, SkillRef};
+use crate::model::{ActorRef, Buff, ExportedBuff, SkillRef};
 use crate::offence::{calc_skill_cooldown, calc_skill_duration};
+
+/// `calcs.getSkillBuffs`: the skill's buff list, plus its purple flame buff while buffs apply.
+/// Calculated buffs stay out of the skill's own list, which later passes reuse.
+pub(super) fn skill_buffs(ctx: &Ctx, skill: &SkillRef) -> Vec<Buff> {
+    let mut buffs = skill.buff_list.borrow().clone();
+    if ctx.env.mode_buffs.get()
+        && skill.has_type(SkillType::GeneratesRemnants)
+        && let Some(buff) = purple_flame_buff(ctx, skill)
+    {
+        buffs.push(buff);
+    }
+    buffs
+}
+
+/// `calcs.purpleFlameChaosGainPerFlame`: the floored gain per flame and the Flames of Chayula
+/// multiplier, which does not double the flames allies pick up.
+pub(crate) fn purple_flame_chaos_gain_per_flame(sml: &StoreRef, cfg: Option<&ModCfg>, base: f64, effect: f64, affects_allies: bool) -> (f64, f64) {
+    let mult = if !affects_allies && sml.flag(cfg, &["BreachFlameEffectDoubled"]) { 2.0 } else { 1.0 };
+    ((base * effect * mult).floor(), mult)
+}
+
+/// `buildPurpleFlameBuff`: the purple flames' chaos gain, resolved on the source skill.
+fn purple_flame_buff(ctx: &Ctx, skill: &SkillRef) -> Option<Buff> {
+    if ctx.skill_flag(skill, "disable") {
+        return None;
+    }
+    let sml = skill.skill_mod_list();
+    let cfg = skill.skill_cfg().clone();
+    let cfg = Some(&cfg);
+    let base = sml.sum(ModType::Base, cfg, &["BreachFlameChaosGain"]);
+    if base <= 0.0 || sml.flag(cfg, &["BreachFlameOnlyRed", "BreachFlameOnlyBlue"]) {
+        return None;
+    }
+    let stacks = sml.sum(ModType::Base, cfg, &["Multiplier:PurpleFlamesCount"]);
+    if stacks <= 0.0 {
+        return None;
+    }
+    let affects_allies = sml.flag(cfg, &["RemnantsAffectAllies"]);
+    let effect = mod_mult(&sml, cfg, &["RemnantEffect"]);
+    let chaos_gain = purple_flame_chaos_gain_per_flame(&sml, cfg, base, effect, affects_allies).0 * stacks;
+    if chaos_gain <= 0.0 {
+        return None;
+    }
+    let granted = skill.granted_effect();
+    let tag = global_effect("Buff").with("effectName", granted.name.as_str()).with("remnant", true).with("unscalable", true);
+    let m = src_mod("DamageGainAsChaos", ModType::Base, chaos_gain, &granted.mod_source).with_tag(tag);
+    Some(Buff { ty: "Buff".into(), name: granted.name.clone(), remnants_affect_allies: affects_allies, mod_list: vec![Rc::new(m)], ..Default::default() })
+}
+
+/// `canReceiveRemnantBuffs(minion)`: a friendly minion that is not hidden, unless it can
+/// pick up remnants anyway.
+pub(super) fn can_receive_remnant_buffs(minion: &ActorRef) -> bool {
+    let hostile = minion.minion.as_ref().is_some_and(|m| m.hostile);
+    !hostile && (!minion.mod_db().flag(None, &["HiddenMonster"]) || minion.mod_db().flag(None, &["CanReceiveRemnantBuffs"]))
+}
 
 /// Records `activeSkill.<key> = true` (`buffSkill`, `minionBuffSkill`, ...).
 pub(super) fn set_skill_mark(skill: &SkillRef, key: &str) {
@@ -60,7 +115,7 @@ fn buff_buff(ctx: &mut Ctx, skill: &SkillRef, buff: &Buff) {
     let cfg = cfg.as_ref();
     let mod_store = if buff.active_skill_buff { skill_list.clone() } else { ctx.mod_db.clone() };
     let effect_name = format!("{}Effect", compact(&buff.name));
-    if !buff.apply_not_player {
+    if !buff.apply_not_player && !buff.remnants_affect_allies {
         set_skill_mark(skill, "buffSkill");
         ctx.mod_db.set_condition(format!("AffectedBy{}", compact(&buff.name)), true);
         let inc = mod_store.sum(ModType::Inc, cfg, &["BuffEffect", "BuffEffectOnSelf", "BuffEffectOnPlayer"])
@@ -73,16 +128,28 @@ fn buff_buff(ctx: &mut Ctx, skill: &SkillRef, buff: &Buff) {
         }
     }
     if let Some(exports) = &mut ctx.exports
-        && (buff.apply_allies || skill_list.flag(None, &["BuffAppliesToAllies"]) || skill_list.flag(None, &["BuffAppliesToPartyMembers"]))
+        && (buff.remnants_affect_allies
+            || buff.apply_allies
+            || skill_list.flag(None, &["BuffAppliesToAllies"])
+            || skill_list.flag(None, &["BuffAppliesToPartyMembers"]))
     {
         let inc = mod_store.sum(ModType::Inc, cfg, &["BuffEffect"]) + skill_list.sum(ModType::Inc, cfg, &[&effect_name]);
         let more = mod_store.more(cfg, &["BuffEffect"]) * mod_mult(&mod_store, cfg, &["Magnitude"]);
-        exports.push_other_effect(&buff.name, (1.0 + inc / 100.0) * more, &buff.mod_list);
+        let effect_mult = (1.0 + inc / 100.0) * more;
+        if buff.remnants_affect_allies {
+            // Merged at full export strength, so duplicates keep their strongest modifier.
+            let other_effects = exports.other_effects.get_or_insert_default();
+            let exported = other_effects.entry(buff.name.clone()).or_insert_with(|| ExportedBuff { effect_mult: 1.0, ..Default::default() });
+            merge_buff_into(&scaled(&buff.mod_list, effect_mult), &mut exported.mod_list);
+        } else {
+            exports.push_other_effect(&buff.name, effect_mult, &buff.mod_list);
+        }
     }
     let Some(minion) = ctx.minion() else { return };
     let hostile = minion.minion.as_ref().is_some_and(|m| m.hostile);
     let applies = buff.apply_minions
         || buff.apply_allies
+        || (buff.remnants_affect_allies && can_receive_remnant_buffs(&minion))
         || (skill_list.flag(None, &["BuffAppliesToAllies"]) && !minion.mod_db().flag(None, &["HiddenMonster"]));
     if hostile || !applies {
         return;

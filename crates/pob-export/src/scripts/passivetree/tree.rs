@@ -109,8 +109,14 @@ fn orbit_angles(nodes_in_orbit: f64) -> Vec<f64> {
 }
 
 /// Moves every ascendancy onto an arc beyond the tree's edge, facing the start
-/// node of its class, and shifts its groups along with it.
-pub fn position_ascendancies(ctx: &Ctx, tree: &mut Tree, start_ids: &[i64], groups_of: &HashMap<String, AscendancyGroups>) {
+/// node of its class, and shifts its groups along with it. `inner_radius` gives an
+/// ascendancy's distance from the tree (`Ascendancy.dat` `distanceTree`) by internal id.
+pub fn position_ascendancies(
+    tree: &mut Tree,
+    start_ids: &[i64],
+    groups_of: &HashMap<String, AscendancyGroups>,
+    inner_radius: impl Fn(&str) -> f64,
+) {
     let radius_tree = ((tree.max_x - tree.min_x).max(tree.max_y - tree.min_y) + 700.0) / 2.0;
     let hard_coded = radius_tree + 2800.0;
     for start_id in start_ids {
@@ -152,7 +158,7 @@ pub fn position_ascendancies(ctx: &Ctx, tree: &mut Tree, start_ids: &[i64], grou
                 let internal_id = asc.internal_id.clone();
 
                 let group_asc = &tree.groups[&asc_node.group];
-                let inner_radius = ctx.dat("ascendancy").get_row_str("Id", &internal_id).expect("ascendancy row").num("distanceTree");
+                let inner_radius = inner_radius(&internal_id);
                 let new_inner_x = cx + angle_to_center.cos() * inner_radius;
                 let new_inner_y = cy + angle_to_center.sin() * inner_radius;
                 let node_angle = tree.orbit_angles[asc_node.orbit as usize][asc_node.orbit_index as usize];

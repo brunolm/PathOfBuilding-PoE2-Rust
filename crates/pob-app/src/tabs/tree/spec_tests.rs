@@ -9,6 +9,7 @@ use pob_tree::{NodeId, NodeType, PassiveSpec};
 
 use super::manage_specs::copy_tree;
 use super::overlay::{CompareNode, CompareSpec, compare_node_color};
+use super::popups::{choose_variant, selected_variant, variant_labels, variant_tip_lines};
 use super::power::stats::{PowerStat, calculate_power_stat, power_stats};
 use super::power::test_build::{TestBuild, load_state};
 use super::{AppContext, Tab, TreeTab};
@@ -59,6 +60,79 @@ fn draws_after_switching_between_tree_versions() {
     draw(&mut tab, &mut build, &ctx);
     assert_eq!(build.spec().tree_version, pob_engine::LATEST_TREE_VERSION);
 }
+
+#[test]
+fn chooses_and_changes_a_multiple_choice_variant_through_the_popup() {
+    let mut build = new_build();
+    {
+        let mut spec = build.spec_mut();
+        let tree = spec.tree.clone();
+        spec.select_class(tree.class_name_map["Ranger"]);
+        spec.select_ascend_class(tree.ascend_name_map["Pathfinder"].ascend_class_id);
+    }
+    let id = 16433;
+    let node = build.spec().node(id).expect("Path Seeker").base.clone();
+    assert_eq!(variant_labels(&node), ["Path of the Sorceress", "Path of the Warrior"]);
+    choose_variant(&mut build, id, 1, None);
+    assert!(build.spec().is_allocated(id));
+    assert_eq!(build.spec().node(id).unwrap().dn(), "Path of the Warrior");
+
+    assert_eq!(selected_variant(&build.spec(), id), Some(1));
+    assert_eq!(build.spec().node(id).unwrap().dn(), "Path of the Warrior", "cancelling keeps the choice");
+
+    choose_variant(&mut build, id, 0, None);
+    assert_eq!(build.spec().node(id).unwrap().dn(), "Path of the Sorceress");
+}
+
+#[test]
+fn distinguishes_variants_with_the_same_name() {
+    let build = new_build();
+    let options = variant_labels(&build.spec().node(15622).expect("variant node").base);
+    assert_eq!(options.len(), 4);
+    for (option, name) in options.iter().zip(["Leylines", "Remnants of Kalguur", "Conductive Runes", "Fragments Of The Past"]) {
+        assert!(option.contains(name), "{option} names {name}");
+    }
+    assert_eq!(lua_variant_popup()["options"], serde_json::json!(options));
+}
+
+#[test]
+fn shows_the_hovered_or_selected_variant_s_stats_in_the_dropdown_tooltip() {
+    let build = new_build();
+    let node = build.spec().node(16433).expect("Path Seeker").base.clone();
+    let first = variant_tip_lines(&node, 0);
+    assert_eq!(first[0], "^7Can Allocate Passive Skills from the Sorceress's starting point");
+    assert_eq!(first[1], "^7Grants 4 Passive Skill Points");
+    let second = variant_tip_lines(&node, 1);
+    assert_eq!(second[0], "^7Can Allocate Passive Skills from the Warrior's starting point");
+    assert_eq!(second.len(), 2);
+    assert_eq!(lua_variant_popup()["tips"], serde_json::json!([first, second]));
+}
+
+/// The Lua popup's dropdown entries for node 15622 and the tooltips of node 16433's options.
+fn lua_variant_popup() -> serde_json::Value {
+    let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
+    oracle.new_build().expect("new build");
+    oracle.eval_json(LUA_VARIANT_POPUP).expect("Lua ModifyVariantPopup")
+}
+
+const LUA_VARIANT_POPUP: &str = r#"
+build.treeTab:ModifyVariantPopup(build.spec.nodes[15622])
+local options = main.popups[1].controls.variantSelect.list
+main:ClosePopup()
+build.treeTab:ModifyVariantPopup(build.spec.nodes[16433])
+local dropdown = main.popups[1].controls.variantSelect
+local tips = { }
+for i = 1, 2 do
+    dropdown.tooltipFunc(dropdown.tooltip, "HOVER", i)
+    local lines = { }
+    for j, line in ipairs(dropdown.tooltip.lines) do
+        lines[j] = line.text
+    end
+    tips[i] = lines
+end
+main:ClosePopup()
+return { options = options, tips = tips }
+"#;
 
 #[test]
 fn compare_overlay_highlights_a_node_in_another_weapon_set() {

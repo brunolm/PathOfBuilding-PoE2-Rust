@@ -194,7 +194,7 @@ fn skills_evaluates_both_full_dps_groups_in_the_items_tab_weapon_set() {
         sparkGroup.set1, sparkGroup.set2 = false, true
         fireballGroup.set1, fireballGroup.set2 = true, true
         fireballGroup.includeInFullDPS = true
-        build.itemsTab.activeItemSet.useSecondWeaponSet = false
+        build.itemsTab.activeItemSet.weaponSet = 1
         build.mainSocketGroup = 1
         build.buildFlag = true
         runCallback("OnFrame")

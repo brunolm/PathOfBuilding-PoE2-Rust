@@ -81,6 +81,8 @@ pub struct NodeContent {
     pub unknown: bool,
     /// Some line was only partially understood.
     pub extra: bool,
+    /// The chosen option of a multiple choice variant node (`variantEffectId`); never copied by `replace_with`.
+    pub variant_effect_id: Option<u32>,
 }
 
 impl NodeContent {
@@ -136,13 +138,17 @@ pub struct MasteryEffectRef {
     pub stats: Vec<String>,
 }
 
-/// A variant of a switchable or attribute node (`node.options[...]`).
+/// A variant of a switchable, attribute or multiple choice variant node (`node.options[...]`).
 #[derive(Clone, Debug)]
 pub struct NodeOption {
     pub id: NodeId,
     pub name: String,
     pub ascendancy_name: Option<String>,
     pub content: NodeContent,
+    /// The skill override a multiple choice variant option applies.
+    pub effect_id: Option<u32>,
+    /// Allocating any of these nodes makes the attribute option available; empty when always available.
+    pub unlocked_by: Vec<NodeId>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -151,8 +157,10 @@ pub enum NodeOptions {
     None,
     /// Keyed by class or ascendancy name.
     Switch(BTreeMap<String, NodeOption>),
-    /// Strength, Dexterity, Intelligence (Lua indices 1..3).
+    /// Strength, Dexterity, Intelligence, then any options a node unlocks (Lua indices from 1).
     Attribute(Vec<NodeOption>),
+    /// The choices of a multiple choice variant node, in Lua index order.
+    Variant(Vec<NodeOption>),
 }
 
 impl NodeOptions {
@@ -171,11 +179,19 @@ impl NodeOptions {
         }
     }
 
+    /// The options of a list (attribute or variant) node, in Lua index order.
+    pub fn list(&self) -> &[NodeOption] {
+        match self {
+            NodeOptions::Attribute(list) | NodeOptions::Variant(list) => list,
+            _ => &[],
+        }
+    }
+
     pub fn iter(&self) -> Box<dyn Iterator<Item = &NodeOption> + '_> {
         match self {
             NodeOptions::None => Box::new(std::iter::empty()),
             NodeOptions::Switch(map) => Box::new(map.values()),
-            NodeOptions::Attribute(list) => Box::new(list.iter()),
+            NodeOptions::Attribute(list) | NodeOptions::Variant(list) => Box::new(list.iter()),
         }
     }
 }
@@ -219,6 +235,7 @@ pub struct TreeNode {
     pub is_ascendancy_start: bool,
     pub is_multiple_choice: bool,
     pub is_multiple_choice_option: bool,
+    pub is_multiple_choice_variant: bool,
     pub is_attribute: bool,
     pub is_switchable: bool,
     pub is_free_allocate: bool,

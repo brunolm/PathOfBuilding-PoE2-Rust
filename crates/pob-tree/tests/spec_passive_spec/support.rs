@@ -53,14 +53,14 @@ function __ps.allocNode(spec, nodeId, allocMode)
     return node
 end
 function __ps.allocSummary(spec)
-    local counts, out = { [0] = 0, 0, 0 }, { }
+    local counts, out = { [0] = 0, 0, 0, 0 }, { }
     for id, node in pairs(spec.allocNodes) do
         counts[node.allocMode or 0] = counts[node.allocMode or 0] + 1
         if node.isFreeAllocate then
             out[#out + 1] = "free " .. id
         end
     end
-    for mode = 0, 2 do
+    for mode = 0, 3 do
         out[#out + 1] = "mode " .. mode .. " = " .. counts[mode]
     end
     table.sort(out)
@@ -93,7 +93,7 @@ pub fn lua_strings(v: &Json) -> Vec<String> {
 /// Lua breaks ties between equally short paths by table iteration order, so the nodes on a
 /// path are compared by count only.
 pub fn alloc_summary(spec: &PassiveSpec) -> Vec<String> {
-    let mut counts = [0u32; 3];
+    let mut counts = [0u32; 4];
     let mut out = Vec::new();
     for id in &spec.alloc_nodes {
         let node = &spec.nodes[id];

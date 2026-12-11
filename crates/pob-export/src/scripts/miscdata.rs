@@ -117,7 +117,18 @@ fn write_misc(ctx: &Ctx, out: &mut String) -> bool {
     for row in ctx.dat("GoldRespecPrices").rows() {
         out.push_str(&format!("{}, ", cell(&row, "Cost")));
     }
-    out.push_str("}\nreturn data\n");
+    out.push_str("}\n");
+
+    out.push_str("-- From PassiveSkills.dat\n");
+    for row in ctx.dat("PassiveSkills").rows() {
+        for (k, stat) in row.rows("Stats").into_iter().enumerate() {
+            if stat.str("Id") == "oracle_hits_eventually_crit_with_critical_strike_multiplier_+%_final_per_failed_roll" {
+                out.push_str(&format!("data.inevitableCritDamageBonusPerReroll = {}\n", cell(&row, &format!("Stat{}", k + 1))));
+            }
+        }
+    }
+
+    out.push_str("return data\n");
     true
 }
 

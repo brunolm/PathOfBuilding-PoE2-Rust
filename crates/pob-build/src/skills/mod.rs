@@ -123,6 +123,7 @@ pub struct SocketGroup {
     pub slot: Option<String>,
     pub set1: bool,
     pub set2: bool,
+    pub set3: bool,
     /// Unset on groups created in the session (Lua saves `"nil"`); loading sets both.
     pub main_active_skill: Option<f64>,
     pub main_active_skill_calcs: Option<f64>,
@@ -133,6 +134,22 @@ pub struct SocketGroup {
     pub forced_both: bool,
     /// `displayLabel` (computed by `CalcSetup` in Lua; see [`SocketGroup::update_display_label`]).
     pub display_label: Option<String>,
+}
+
+impl SocketGroup {
+    /// `socketGroup["set" .. set]` for sets 1 to 3.
+    pub fn weapon_sets(&self) -> [bool; 3] {
+        [self.set1, self.set2, self.set3]
+    }
+
+    pub fn weapon_sets_mut(&mut self) -> [&mut bool; 3] {
+        [&mut self.set1, &mut self.set2, &mut self.set3]
+    }
+
+    /// `socketGroup["set" .. set]`; false outside sets 1 to 3.
+    pub fn in_weapon_set(&self, set: u8) -> bool {
+        usize::from(set).checked_sub(1).and_then(|i| self.weapon_sets().get(i).copied()).unwrap_or(false)
+    }
 }
 
 /// Where a socket group removed from a generated source was saved from.

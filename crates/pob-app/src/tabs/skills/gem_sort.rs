@@ -9,6 +9,7 @@ use pob_calc::calc_tools::can_granted_effect_support_active_skill;
 use pob_calc::calcs::MiscCalculator;
 use pob_calc::model::{GemInstance, GroupRef, Output, OutputRef, Override};
 use pob_core::Table;
+use pob_core::common::base_weapon_slot_name;
 use pob_data::Gem;
 
 use super::gem_search::SortKeys;
@@ -155,13 +156,13 @@ fn can_support(build: &BuildState, group: &GroupRef, gems: &[&'static Gem]) -> s
             let cross_linked: Vec<String> = build
                 .env
                 .as_ref()
-                .and_then(|env| env.cross_linked_support_groups.borrow().get(&slot.replace(" Swap", "")).cloned())
+                .and_then(|env| env.cross_linked_support_groups.borrow().get(&base_weapon_slot_name(&slot)).cloned())
                 .unwrap_or_default();
             for other in build.calc.socket_groups() {
                 let other_skills = display_skills(&other);
                 let (matching, cross) = {
                     let o = other.borrow();
-                    let other_slot = o.slot.as_deref().map(|s| s.replace(" Swap", ""));
+                    let other_slot = o.slot.as_deref().map(base_weapon_slot_name);
                     let matching = o.source.is_some() && o.slot.as_deref() == Some(slot.as_str());
                     (matching, other_slot.is_some_and(|s| cross_linked.contains(&s)))
                 };

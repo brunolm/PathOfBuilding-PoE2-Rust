@@ -370,6 +370,22 @@ pub(super) fn rows(r: &mut Vec<ConfigOption>) {
             .apply(|_, a| {
                 a.player("Condition:UsingFlask", T::Flag, true, "Config", [tag!(Condition, var = "Combat")]);
             }),
+        check("conditionUsingLifeFlask", "Do you have a ^xE05030Life ^7Flask active?")
+            .if_cond("UsingLifeFlask")
+            .imply_cond("UsingFlask")
+            .tooltip("This is automatically enabled if you have a Life flask active,\nbut you can use this option to force it if necessary.")
+            .apply(|_, a| {
+                a.player("Condition:UsingLifeFlask", T::Flag, true, "Config", [tag!(Condition, var = "Combat")]);
+                a.player("Condition:UsingFlask", T::Flag, true, "Config", [tag!(Condition, var = "Combat")]);
+            }),
+        check("conditionUsingManaFlask", "Do you have a ^x7070FFMana ^7Flask active?")
+            .if_cond("UsingManaFlask")
+            .imply_cond("UsingFlask")
+            .tooltip("This is automatically enabled if you have a Mana flask active,\nbut you can use this option to force it if necessary.")
+            .apply(|_, a| {
+                a.player("Condition:UsingManaFlask", T::Flag, true, "Config", [tag!(Condition, var = "Combat")]);
+                a.player("Condition:UsingFlask", T::Flag, true, "Config", [tag!(Condition, var = "Combat")]);
+            }),
         check("conditionNoLifeFlaskUsesLeft", "Are you out of Life Flask uses?")
             .if_cond("NoLifeFlaskUsesLeft")
             .tooltip("This is automatically enabled if you have a flask active,\nbut you can use this option to force it if necessary.")
@@ -426,6 +442,12 @@ pub(super) fn rows(r: &mut Vec<ConfigOption>) {
             .apply(|v, a| {
                 let val = v.num();
                 a.player("Multiplier:NearbyAlly", T::Base, val, "Config", [tag!(Condition, var = "Combat")]);
+            }),
+        count("multiplierBuriedBladesInPresence", "# of Buried Blades in your Presence:")
+            .if_mult("BuriedBladesInPresence")
+            .apply(|v, a| {
+                let val = v.num();
+                a.player("Multiplier:BuriedBladesInPresence", T::Base, val, "Config", [tag!(Condition, var = "Combat")]);
             }),
         count("multiplierNearbyCorpse", "# of Nearby Corpses:")
             .if_mult("NearbyCorpse")

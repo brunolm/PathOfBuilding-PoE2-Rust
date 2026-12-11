@@ -28,6 +28,12 @@ pub(crate) fn fill(l: &mut PatternList) {
             tag = tbl! { type = "Multiplier", var = cat!("Removable", first_to_upper(charge), "Charge"), limit = 1 }
         }
     }));
+    l.set("if you[' ]h?a?ve consumed an? (%a+) charge in the past %d+ seconds?", Entry::func(|a| {
+        let charge = arg(a, 0);
+        tbl! {
+            tag = tbl! { type = "Multiplier", var = cat!("Removable", first_to_upper(charge), "Charge"), limit = 1 }
+        }
+    }));
     l.set("per frenzy charge", tbl! { tag = tbl! { type = "Multiplier", var = "FrenzyCharge" } });
     l.set("per endurance charge", tbl! { tag = tbl! { type = "Multiplier", var = "EnduranceCharge" } });
     l.set("per siphoning charge", tbl! { tag = tbl! { type = "Multiplier", var = "SiphoningCharge" } });
@@ -1041,6 +1047,7 @@ pub(crate) fn fill(l: &mut PatternList) {
         },
     );
     l.set("while wielding a wand", tbl! { tag = tbl! { type = "Condition", var = "UsingWand" } });
+    l.set("while wielding a martial weapon", tbl! { tag = tbl! { type = "Condition", var = "UsingMartialWeapon" } });
     l.set(
         "while wielding two different weapon types",
         tbl! { tag = tbl! { type = "Condition", var = "WieldingDifferentWeaponTypes" } },
@@ -1321,6 +1328,15 @@ pub(crate) fn fill(l: &mut PatternList) {
         tbl! { tag = tbl! { type = "Condition", var = "CompanionInPresence" } },
     );
     l.set(
+        "while a buried blade is in your presence",
+        tbl! { tag = tbl! { type = "MultiplierThreshold", var = "BuriedBladesInPresence", threshold = 1 } },
+    );
+    l.set("while at least (%d+) buried blades are in your presence", Entry::func(|a| {
+        let num = arg(a, 0);
+        tbl! { tag = tbl! { type = "MultiplierThreshold", var = "BuriedBladesInPresence", threshold = num } }
+    }));
+    l.set("per buried blade in your presence", tbl! { tag = tbl! { type = "Multiplier", var = "BuriedBladesInPresence" } });
+    l.set(
         "while you have a linked target",
         tbl! { tag = tbl! { type = "MultiplierThreshold", var = "LinkedTargets", threshold = 1 } },
     );
@@ -1347,6 +1363,8 @@ pub(crate) fn fill(l: &mut PatternList) {
     l.set("gain elusive", tbl! { tag = tbl! { type = "Condition", varList = list!["CanBeElusive", "Elusive"] } });
     l.set("while you have arcane surge", tbl! { tag = tbl! { type = "Condition", var = "AffectedByArcaneSurge" } });
     l.set("while you have cat's stealth", tbl! { tag = tbl! { type = "Condition", var = "AffectedByCat'sStealth" } });
+    l.set("while in stealth", tbl! { tag = tbl! { type = "Condition", var = "InStealth" } });
+    l.set("if stealth has broken recently", tbl! { tag = tbl! { type = "Condition", var = "StealthBrokenRecently" } });
     l.set("while you have cat's agility", tbl! { tag = tbl! { type = "Condition", var = "AffectedByCat'sAgility" } });
     l.set("while you have avian's might", tbl! { tag = tbl! { type = "Condition", var = "AffectedByAvian'sMight" } });
     l.set("while you have avian's flight", tbl! { tag = tbl! { type = "Condition", var = "AffectedByAvian'sFlight" } });
@@ -1388,14 +1406,21 @@ pub(crate) fn fill(l: &mut PatternList) {
     l.set("during effect of any life flask", tbl! { tag = tbl! { type = "Condition", var = "UsingLifeFlask" } });
     l.set("during any life flask effect", tbl! { tag = tbl! { type = "Condition", var = "UsingLifeFlask" } });
     l.set(
-        "if you've used a life flask in the past 10 seconds",
+        "if you[' ]h?a?ve used a flask in the past %d+ seconds?",
+        tbl! { tag = tbl! { type = "Condition", var = "UsingFlask" } },
+    );
+    l.set(
+        "if you[' ]h?a?ve used a life flask in the past %d+ seconds?",
         tbl! { tag = tbl! { type = "Condition", var = "UsingLifeFlask" } },
     );
     l.set(
-        "if you've used a mana flask in the past 10 seconds",
+        "if you[' ]h?a?ve used a mana flask in the past %d+ seconds?",
         tbl! { tag = tbl! { type = "Condition", var = "UsingManaFlask" } },
     );
-    l.set("if you've used a mana flask recently", tbl! { tag = tbl! { type = "Condition", var = "UsingManaFlask" } });
+    l.set(
+        "if you[' ]h?a?ve used a mana flask recently",
+        tbl! { tag = tbl! { type = "Condition", var = "UsingManaFlask" } },
+    );
     l.set(
         "while you have no life flask uses left",
         tbl! { tag = tbl! { type = "Condition", var = "NoLifeFlaskUsesLeft" } },
@@ -1813,6 +1838,10 @@ pub(crate) fn fill(l: &mut PatternList) {
     l.set(
         "if you[' ]h?a?ve used a skill recently",
         tbl! { tag = tbl! { type = "Condition", var = "UsedSkillRecently" } },
+    );
+    l.set(
+        "if you[' ]h?a?ve used a skill from ready stance recently",
+        tbl! { tag = tbl! { type = "Condition", var = "UsedSkillFromReadyStanceRecently" } },
     );
     l.set(
         "if you[' ]h?a?ve used a travel skill recently",

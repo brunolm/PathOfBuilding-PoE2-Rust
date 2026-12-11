@@ -112,7 +112,7 @@ pub fn power_stats() -> &'static [PowerStat] {
             PowerStat { stat: None, item_field: Some("Name"), ignore_for_nodes: true, reverse_sort: true, ..PowerStat::new("", "Name") },
         ];
         for (stat, label) in BASE_STATS {
-            let requires_ehp = stat.ends_with("TakenHit") || stat == "TotalEHP" || stat == "SecondMinimalMaximumHitTaken";
+            let requires_ehp = stat.ends_with("TakenHit") || stat.ends_with("MaximumHitTaken") || stat == "TotalEHP";
             list.push(PowerStat { negate: stat.ends_with("TakenHit"), requires_ehp, ..PowerStat::new(stat, label) });
         }
         let minions: Vec<PowerStat> = list

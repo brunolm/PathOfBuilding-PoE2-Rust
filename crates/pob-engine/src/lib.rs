@@ -108,7 +108,7 @@ fn equipment_spec_slots(doc: &BuildDocument) -> Vec<SpecSlot> {
                 .map(|slot| SpecSlot {
                     slot_name: slot.name.clone(),
                     node_id: None,
-                    weapon_set: slot.name.starts_with("Weapon").then(|| if slot.name.contains("Swap") { 2 } else { 1 }),
+                    weapon_set: pob_build::skills::slot_weapon_set(&slot.name),
                     sel_item_id: slot.item_id.map_or(0, |id| id as u32),
                 })
                 .collect()

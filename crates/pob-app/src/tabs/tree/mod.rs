@@ -176,6 +176,9 @@ impl Tab for TreeTab {
         if self.view.attribute_popup.is_some() {
             popups::attribute(ui.ctx(), &mut self.view, build);
         }
+        if self.view.variant_popup.is_some() {
+            popups::variant(ui.ctx(), &mut self.view, build);
+        }
         ui.allocate_rect(full, egui::Sense::hover());
     }
 }

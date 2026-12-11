@@ -4,7 +4,9 @@
 use std::collections::BTreeMap;
 
 use pob_build::sections::{ItemSet, ItemsSection};
+use pob_build::skills::slot_weapon_set;
 use pob_calc::setup::WeaponFlagState;
+use pob_core::common::{base_weapon_slot_name, weapon_set_slot_name};
 use pob_items::{Item, ItemContext};
 use pob_tree::{NodeId, NodeType, PassiveSpec, TreeNode};
 
@@ -51,17 +53,18 @@ impl SlotDef {
 pub fn equipment_slots() -> Vec<SlotDef> {
     let mut out = Vec::new();
     for base in BASE_SLOTS {
-        let is_weapon = base.starts_with("Weapon");
-        let set = is_weapon.then_some(1);
-        out.push(SlotDef::new(base.into(), None, set, None, None));
-        let swap = format!("{base} Swap");
-        if is_weapon {
-            out.push(SlotDef::new(swap.clone(), Some(base.into()), Some(2), None, None));
+        let parents: Vec<(String, Option<u8>)> = if base.starts_with("Weapon") {
+            (1..=3).map(|set| (weapon_set_slot_name(base, set), Some(set))).collect()
+        } else {
+            vec![(base.into(), None)]
+        };
+        for (name, weapon_set) in &parents {
+            let label = (name != base).then(|| base.to_string());
+            out.push(SlotDef::new(name.clone(), label, *weapon_set, None, None));
         }
         if !JEWEL_SOCKET_PARENTS.contains(&base) {
             continue;
         }
-        let parents: Vec<(String, Option<u8>)> = if is_weapon { vec![(base.into(), set), (swap, Some(2))] } else { vec![(base.into(), None)] };
         for (parent, weapon_set) in parents {
             for i in 1..=6 {
                 out.push(SlotDef::new(format!("{parent} Jewel Socket {i}"), Some(format!("Jewel #{i}")), weapon_set, Some(parent.clone()), None));
@@ -81,9 +84,10 @@ pub fn tree_socket_slots(spec: &PassiveSpec) -> Vec<SlotDef> {
         .collect()
 }
 
-/// `tonumber(slotName:match("%d+$") or slotName:match("%d+"))`.
+/// `tonumber(baseWeaponSlotName(slotName):match("%d+$") or slotName:match("%d+"))`.
 pub fn slot_num(name: &str) -> Option<usize> {
-    let trailing: String = name.chars().rev().take_while(char::is_ascii_digit).collect::<Vec<_>>().into_iter().rev().collect();
+    let base = base_weapon_slot_name(name);
+    let trailing: String = base.chars().rev().take_while(char::is_ascii_digit).collect::<Vec<_>>().into_iter().rev().collect();
     if !trailing.is_empty() {
         return trailing.parse().ok();
     }
@@ -153,10 +157,11 @@ pub fn is_item_valid_for_slot(item: &Item, slot_name: &str, check: &SlotCheck) -
         let base_name = item.base_name.as_deref().unwrap_or("");
         return parent_item.can_socket_jewel_base.as_ref().is_none_or(|bases| bases.get(base_name).copied().unwrap_or(false));
     }
-    if matches!(slot_name, "Weapon 1" | "Weapon 1 Swap" | "Weapon") {
+    let base_slot = base_weapon_slot_name(slot_name);
+    if slot_name == "Weapon" || base_slot == "Weapon 1" {
         return base.tags.contains("onehand") || base.tags.contains("twohand");
     }
-    if matches!(slot_name, "Weapon 2" | "Weapon 2 Swap") {
+    if base_slot == "Weapon 2" {
         return valid_off_hand(item, slot_name, check);
     }
     false
@@ -165,8 +170,8 @@ pub fn is_item_valid_for_slot(item: &Item, slot_name: &str, check: &SlotCheck) -
 fn valid_off_hand(item: &Item, slot_name: &str, check: &SlotCheck) -> bool {
     let base = item.base.expect("checked by the caller");
     let item_type = item.item_type.as_deref().unwrap_or("");
-    let main_slot = if slot_name == "Weapon 2" { "Weapon 1" } else { "Weapon 1 Swap" };
-    let main_base = check.items.get(&set_slot_item(check.set, main_slot)).and_then(|i| i.base);
+    let main_slot = weapon_set_slot_name("Weapon 1", slot_weapon_set(slot_name).unwrap_or(1));
+    let main_base = check.items.get(&set_slot_item(check.set, &main_slot)).and_then(|i| i.base);
     let flags = check.flags;
     let is_unique = item.is_unique_or_relic();
     let has = |tag: &str| base.tags.contains(tag);
@@ -218,22 +223,22 @@ fn tree_node(spec: Option<&PassiveSpec>, id: NodeId) -> Option<std::sync::Arc<Tr
 /// when its item no longer fits there with these flags. Returns whether it did.
 pub fn validate_weapon_slots(doc: &mut ItemsSection, flags: WeaponFlagState) -> bool {
     let Some(set) = doc.active_item_set() else { return false };
-    let (main_slot, off_slot) = if set.use_second_weapon_set { ("Weapon 1 Swap", "Weapon 2 Swap") } else { ("Weapon 1", "Weapon 2") };
-    let off_id = set_slot_item(set, off_slot);
+    let (main_slot, off_slot) = (weapon_set_slot_name("Weapon 1", set.weapon_set), weapon_set_slot_name("Weapon 2", set.weapon_set));
+    let off_id = set_slot_item(set, &off_slot);
     if off_id == 0 {
         return false;
     }
     let mut ctx = ItemContext::new(&super::db::parse_line);
     ctx.unique_db = super::db::item_dbs().map(|d| &d.uniques);
-    let items: BTreeMap<i64, Item> = [off_id, set_slot_item(set, main_slot)]
+    let items: BTreeMap<i64, Item> = [off_id, set_slot_item(set, &main_slot)]
         .into_iter()
         .filter_map(|id| doc.items.iter().find(|e| e.id == Some(id as f64)).map(|e| (id, Item::new(&ctx, &e.raw, None, false))))
         .collect();
     let check = SlotCheck { items: &items, set, flags: flags.into(), spec: None };
-    if items.get(&off_id).is_some_and(|item| is_item_valid_for_slot(item, off_slot, &check)) {
+    if items.get(&off_id).is_some_and(|item| is_item_valid_for_slot(item, &off_slot, &check)) {
         return false;
     }
-    super::model::set_selection(doc, off_slot, 0);
+    super::model::set_selection(doc, &off_slot, 0);
     true
 }
 

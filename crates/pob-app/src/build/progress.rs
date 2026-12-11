@@ -63,9 +63,15 @@ impl Acts {
         self.acts.last().map_or(0.0, |a| a.quest_points)
     }
 
-    pub fn estimate(&self, counts: &AllocCounts, extra: f64, extra_weapon_sets: f64) -> Progress {
+    /// `weapon_set_count` is `itemsTab:GetWeaponSetCount()`.
+    pub fn estimate(&self, counts: &AllocCounts, extra: f64, extra_weapon_sets: f64, weapon_set_count: u8) -> Progress {
         let used = counts.used as f64;
-        let (ws1, ws2) = (counts.weapon_set1 as f64, counts.weapon_set2 as f64);
+        let all_weapon_sets = [counts.weapon_set1, counts.weapon_set2, counts.weapon_set3].map(f64::from);
+        let weapon_set_count = weapon_set_count.max(if counts.weapon_set3 > 0 { 3 } else { 2 });
+        let weapon_set_used = &all_weapon_sets[..usize::from(weapon_set_count)];
+        // A weapon set point is spent once for a node in every set, so only the most used set costs points.
+        let weapon_set_points_shared = weapon_set_used.iter().sum::<f64>() - all_weapon_sets.iter().copied().fold(0.0, f64::max);
+        let weapon_set_most_used = weapon_set_used.iter().copied().fold(0.0, f64::max);
         let max_weapon_sets = self.max_weapon_sets();
         let used_max = 99.0 + max_weapon_sets + extra;
         let asc_max = 8.0;
@@ -74,7 +80,7 @@ impl Acts {
         loop {
             act += 1;
             let a = self.acts[act - 1];
-            level = (used + 1.0 - a.quest_points - extra - ws1.min(ws2)).max(a.level).min(100.0);
+            level = (used + 1.0 - a.quest_points - extra - weapon_set_points_shared).max(a.level).min(100.0);
             if act == self.acts.len() || level <= self.acts[act].level {
                 break;
             }
@@ -87,7 +93,7 @@ impl Acts {
             l if l < 90.0 => "\nLabyrinth: Uber Lab",
             _ => "",
         };
-        let normal = used - ws1.min(ws2);
+        let normal = used - weapon_set_points_shared;
         let weapon_cap = max_weapon_sets + extra_weapon_sets;
         let mut warnings = Vec::new();
         if normal > used_max {
@@ -100,30 +106,35 @@ impl Acts {
             warnings.push("You have too many secondary ascendancy points allocated".to_string());
         }
         let mut weapon_warning = false;
-        for (set, count) in [(1, ws1), (2, ws2)] {
-            if count > weapon_cap {
+        for (set, count) in (1..).zip(weapon_set_used) {
+            if *count > weapon_cap {
                 weapon_warning = true;
-                warnings.push(format!("You have allocated {} too many weapon set {set} passives", (weapon_cap - count).abs()));
+                warnings.push(format!("You have allocated {} too many weapon set {set} passives", count - weapon_cap));
             }
         }
-        if !weapon_warning && ws1 != ws2 {
-            warnings.push(format!("You have {} Weapon set {} passives available", (ws2 - ws1).abs(), if ws1 < ws2 { 1 } else { 2 }));
+        if !weapon_warning {
+            // The sets with fewer allocated points are the ones with points to spare, since a
+            // node allocated in every set is only paid for once.
+            for (set, count) in (1..).zip(weapon_set_used) {
+                if *count < weapon_set_most_used {
+                    warnings.push(format!("You have {} Weapon set {set} passives available", weapon_set_most_used - count));
+                }
+            }
         }
         let act_label = if act == self.acts.len() { "Endgame".to_string() } else { format!("Act {act}") };
         let n = |v: f64| Value::Num(v);
         let s = |v: &str| Value::Str(v.to_string());
+        let weapon_set_points: String = (1..)
+            .zip(weapon_set_used)
+            .map(|(set, count)| lua_format(" %s%2d / %2d", &[s(ColorCode::weapon_set(set).escape()), n(*count), n(weapon_cap)]).unwrap_or_default())
+            .collect();
         let point_display = lua_format(
-            "%s%3d / %3d %s%2d / %2d %s%2d / %2d   %s%d / %d",
+            "%s%3d / %3d%s   %s%d / %d",
             &[
                 s(if normal > used_max { ColorCode::Negative.escape() } else { "^7" }),
                 n(normal),
                 n(used_max),
-                s(ColorCode::Negative.escape()),
-                n(ws1),
-                n(weapon_cap),
-                s(ColorCode::Positive.escape()),
-                n(ws2),
-                n(weapon_cap),
+                Value::Str(weapon_set_points),
                 s(if counts.ascendancy as f64 > asc_max { ColorCode::Negative.escape() } else { "^7" }),
                 n(counts.ascendancy as f64),
                 n(asc_max),

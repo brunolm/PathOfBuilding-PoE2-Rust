@@ -11,9 +11,9 @@ use super::replies::Behaviours;
 use crate::build::state::BuildState;
 
 /// `baseSlots`.
-const BASE_SLOTS: [&str; 18] = [
-    "Weapon 1", "Weapon 2", "Weapon 1 Swap", "Weapon 2 Swap", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Ring 3", "Belt",
-    "Charm 1", "Charm 2", "Charm 3", "Flask 1", "Flask 2",
+const BASE_SLOTS: [&str; 20] = [
+    "Weapon 1", "Weapon 2", "Weapon 1 Swap", "Weapon 2 Swap", "Weapon 1 Set 3", "Weapon 2 Set 3", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet",
+    "Ring 1", "Ring 2", "Ring 3", "Belt", "Charm 1", "Charm 2", "Charm 3", "Flask 1", "Flask 2",
 ];
 
 /// What a row searches for.
@@ -79,15 +79,13 @@ impl RowState {
 
 pub fn slot_rows(build: &BuildState) -> Vec<SlotRow> {
     let tab = &build.calc.items_tab;
-    let second_set = build.doc.items.active_item_set().is_some_and(|s| s.use_second_weapon_set);
+    let weapon_set = build.doc.items.active_item_set().map_or(1, |s| s.weapon_set);
     let additional_ring = build.env.as_ref().is_some_and(|env| env.mod_db.flag(None, &["AdditionalRingSlot"]));
     let mut rows = Vec::new();
     for base in BASE_SLOTS {
-        let shown = match base {
-            _ if base.ends_with("Swap") => second_set,
-            _ if base.starts_with("Weapon") => !second_set,
-            "Ring 3" => additional_ring,
-            _ => true,
+        let shown = match pob_build::skills::slot_weapon_set(base) {
+            Some(set) => set == weapon_set,
+            None => base != "Ring 3" || additional_ring,
         };
         if !shown {
             continue;

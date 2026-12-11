@@ -25,11 +25,13 @@ const RARITY: [(i64, &str); 10] = [
     (14, "UNIQUE"),
 ];
 
-const SLOTS: [(&str, &str); 17] = [
+const SLOTS: [(&str, &str); 19] = [
     ("Weapon", "Weapon 1"),
     ("Offhand", "Weapon 2"),
     ("Weapon2", "Weapon 1 Swap"),
     ("Offhand2", "Weapon 2 Swap"),
+    ("Weapon3", "Weapon 1 Set 3"),
+    ("Offhand3", "Weapon 2 Set 3"),
     ("Helm", "Helmet"),
     ("BodyArmour", "Body Armour"),
     ("Gloves", "Gloves"),
@@ -100,7 +102,7 @@ impl ItemImporter<'_, '_> {
             "PassiveJewels" => self.jewel_slots.get(x).map(|node| format!("Jewel {node}")),
             "Flask" if x > 1 => Some(format!("Charm {}", x - 1)),
             "Flask" => Some(format!("Flask {}", x + 1)),
-            "Weapon2" | "Offhand2" if self.ignore_weapon_swap => None,
+            "Weapon2" | "Offhand2" | "Weapon3" | "Offhand3" if self.ignore_weapon_swap => None,
             other => SLOTS.iter().find(|(id, _)| *id == other).map(|(_, slot)| slot.to_string()),
         }
     }

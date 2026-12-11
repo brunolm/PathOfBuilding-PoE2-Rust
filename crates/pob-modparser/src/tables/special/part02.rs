@@ -1297,6 +1297,7 @@ pub(crate) fn fill(l: &mut PatternList) {
         let num = arg(a, 0);
         list![md!("PassivePointsToWeaponSetPoints", "BASE", num)]
     }));
+    l.set("gain an additional weapon set", list![fl!("AdditionalWeaponSet")]);
     l.set(
         "your offering skills also affect you",
         list![
@@ -1634,6 +1635,9 @@ pub(crate) fn fill(l: &mut PatternList) {
         "cannot be heavy stunned while sprinting",
         list![fl!("StunImmune", tbl! { type = "Condition", var = "Sprinting" })],
     );
+    l.set("attribute passive skills can instead grant (%d+)%% increased damage", list![]);
+    l.set("attribute passive skills can instead grant (%d+)%% increased defences", list![]);
+    l.set("attribute passive skills can instead grant (%d+)%% increased cost efficiency", list![]);
     l.set("nearby enemies have (%d+)%% less accuracy rating while you have phasing", Entry::func(|a| {
         let num = arg(a, 0);
         list![

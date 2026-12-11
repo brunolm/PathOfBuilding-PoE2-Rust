@@ -72,7 +72,7 @@ for _, raw in ipairs(__case.items) do
     if items.displayItem then items:AddDisplayItem() end
 end
 if #__case.swapItems > 0 then
-    items.activeItemSet.useSecondWeaponSet = true
+    items.activeItemSet.weaponSet = 2
     for _, raw in ipairs(__case.swapItems) do
         items:CreateDisplayItemFromRaw(raw, true)
         if items.displayItem then items:AddDisplayItem() end
@@ -225,7 +225,7 @@ function __initEnvDump()
         local gems = { }
         for _, gem in ipairs(g.gemList) do gems[#gems + 1] = tostring(gem.skillId) .. "@" .. tostring(gem.level) end
         out.groups[i] = { label = g.label or "", displayLabel = g.displayLabel, source = g.source, slot = g.slot, enabled = g.enabled,
-            set1 = g.set1 or false, set2 = g.set2 or false, gems = gems }
+            set1 = g.set1 or false, set2 = g.set2 or false, set3 = g.set3 or false, gems = gems }
     end
     return __dump.toJSON(out)
 end
@@ -535,6 +535,7 @@ fn groups(build: &Rc<CalcBuild>) -> Vec<Json> {
                 "enabled": g.enabled,
                 "set1": g.set1,
                 "set2": g.set2,
+                "set3": g.set3,
                 "gems": gems,
             });
             strip_nulls(&mut out);

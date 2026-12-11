@@ -48,7 +48,7 @@ pub fn slot_rows(primary: &BuildState, compare: &BuildState) -> SlotRows {
     let primary_ring3 = has_ring3(primary);
     let item_jewels = item_jewel_rows(primary, compare);
     let mut equipment = Vec::new();
-    for name in base_slots(primary_ring3 || has_ring3(compare)) {
+    for name in base_slots(primary_ring3 || has_ring3(compare), has_weapon_set_3(primary, compare)) {
         equipment.push(SlotRow {
             label: name.to_string(),
             copy_slot: name.to_string(),
@@ -69,11 +69,19 @@ pub fn has_ring3(build: &BuildState) -> bool {
     build.env.as_ref().is_some_and(|env| env.mod_db.flag(None, &["AdditionalRingSlot"]))
 }
 
-/// `DrawItems`' slot list; Ring 3 goes after Ring 2.
-pub fn base_slots(ring3: bool) -> Vec<&'static str> {
+/// Weapon set 3 is shown when either build has it.
+pub fn has_weapon_set_3(primary: &BuildState, compare: &BuildState) -> bool {
+    primary.weapon_set_count() == 3 || compare.weapon_set_count() == 3
+}
+
+/// `DrawItems`' slot list; Ring 3 goes after Ring 2 and weapon set 3 after the swap set.
+pub fn base_slots(ring3: bool, weapon_set_3: bool) -> Vec<&'static str> {
     let mut slots = BASE_SLOTS.to_vec();
     if ring3 {
         slots.insert(11, "Ring 3");
+    }
+    if weapon_set_3 {
+        slots.splice(4..4, ["Weapon 1 Set 3", "Weapon 2 Set 3"]);
     }
     slots
 }
@@ -114,7 +122,7 @@ fn item_jewel_shown(build: &BuildState, slot_name: &str, parent: &str) -> bool {
     let tab = &build.calc.items_tab;
     let index: usize = slot_name.rsplit(' ').next().and_then(|n| n.parse().ok()).unwrap_or(1);
     let sockets = tab.slot_item(parent).map_or(0, |item| item.jewel_socket_count);
-    let weapon_set_shown = !parent.starts_with("Weapon") || parent.ends_with("Swap") == tab.use_second_weapon_set;
+    let weapon_set_shown = pob_build::skills::slot_weapon_set(parent).is_none_or(|set| set == tab.weapon_set);
     index <= sockets && weapon_set_shown
 }
 

@@ -45,11 +45,12 @@ pub struct ItemEntry {
     pub mod_ranges: Vec<(f64, f64)>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ItemSet {
     pub id: u32,
     pub title: String,
-    pub use_second_weapon_set: bool,
+    /// `weaponSet`: the selected weapon set, 1 to 3.
+    pub weapon_set: u8,
     /// Equipment slots and tree jewel socket URLs, in file order.
     pub entries: Vec<ItemSetEntry>,
     /// (slot name, rune name).
@@ -84,6 +85,12 @@ pub struct TradeSearchWeight {
     pub label: Option<String>,
     pub stat: String,
     pub weight_mult: Option<f64>,
+}
+
+impl Default for ItemSet {
+    fn default() -> Self {
+        Self { id: 0, title: String::new(), weapon_set: 1, entries: Vec::new(), rune_slots: Vec::new() }
+    }
 }
 
 impl ItemSet {
@@ -126,7 +133,7 @@ impl ItemsSection {
         }
         if section.item_set_order.is_empty() {
             let mut set = ItemSet::new(1, "Default");
-            set.use_second_weapon_set = xml.attr("useSecondWeaponSet") == Some("true");
+            set.weapon_set = load_weapon_set(xml);
             // Files from before item sets keep their slots at the top level.
             set.entries = legacy_slots.into_iter().map(ItemSetEntry::Slot).collect();
             section.item_sets.insert(1, set);
@@ -146,7 +153,7 @@ impl ItemsSection {
         let mut xml = XmlNode::new("Items")
             .with_attr("activeItemSet", self.active_item_set_id.to_string())
             .with_attr("showStatDifferences", self.show_stat_differences.to_string());
-        xml.set_attr("useSecondWeaponSet", active.map(|s| s.use_second_weapon_set.to_string()));
+        xml.set_attr("weaponSet", active.map(|s| s.weapon_set.to_string()));
         for item in &self.items {
             xml.push(save_item(item));
         }
@@ -201,7 +208,7 @@ fn save_item(item: &ItemEntry) -> XmlNode {
 fn load_item_set(node: &XmlNode) -> ItemSet {
     let id = node.attr_num("id").map(|n| n as u32).unwrap_or(1);
     let mut set = ItemSet::new(id, node.attr("title").unwrap_or("Default"));
-    set.use_second_weapon_set = node.attr("useSecondWeaponSet") == Some("true");
+    set.weapon_set = load_weapon_set(node);
     for child in node.nodes() {
         match child.elem.as_str() {
             "Slot" => set.entries.push(ItemSetEntry::Slot(load_slot(child))),
@@ -220,6 +227,15 @@ fn load_item_set(node: &XmlNode) -> ItemSet {
     set
 }
 
+/// `loadWeaponSet`: `weaponSet`, or the legacy `useSecondWeaponSet` flag.
+fn load_weapon_set(node: &XmlNode) -> u8 {
+    match node.attr_num("weaponSet") {
+        Some(set) => set as u8,
+        None if node.attr("useSecondWeaponSet") == Some("true") => 2,
+        None => 1,
+    }
+}
+
 fn load_slot(node: &XmlNode) -> ItemSlot {
     ItemSlot {
         name: node.attr("name").unwrap_or_default().to_string(),
@@ -234,7 +250,7 @@ fn save_item_set(set: &ItemSet) -> XmlNode {
     let mut xml = XmlNode::new("ItemSet")
         .with_attr("id", set.id.to_string())
         .with_attr("title", &set.title)
-        .with_attr("useSecondWeaponSet", set.use_second_weapon_set.to_string());
+        .with_attr("weaponSet", set.weapon_set.to_string());
     for entry in &set.entries {
         xml.push(match entry {
             ItemSetEntry::Slot(slot) => {

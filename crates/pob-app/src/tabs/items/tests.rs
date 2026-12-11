@@ -117,7 +117,7 @@ fn item_tooltips_match_lua() {
 }
 
 /// Item and set edits in Lua, then `<Items>` of the save after Lua reloads it (a save
-/// straight from the UI still holds unset values such as `useSecondWeaponSet="nil"`).
+/// straight from the UI still holds unset values such as `includeInFullDPS="nil"`).
 const LUA_EDIT_SETS: &str = r#"
 newBuild()
 build.spec:SelectClass(2)
@@ -133,7 +133,7 @@ local first = items.itemOrderList[1]
 items:DeleteItem(items.items[items.itemOrderList[2]])
 items.slots["Ring 2"]:SetSelItemId(first)
 items:PopulateSlots()
-items.activeItemSet.useSecondWeaponSet = true
+items.activeItemSet.weaponSet = 2
 items:RenameItemSet(items.itemSetOrderList[2], "Renamed")
 build.buildFlag = true
 runCallback("OnFrame")
@@ -172,7 +172,7 @@ fn item_and_set_edits_save_like_lua() {
     model.delete_item(doc, None, order[1]);
     super::model::set_selection(doc, "Ring 2", order[0]);
     model.populate(doc, &flags, None);
-    doc.item_sets.get_mut(&copied).unwrap().use_second_weapon_set = true;
+    doc.item_sets.get_mut(&copied).unwrap().weapon_set = 2;
     sets::rename_set(doc, second, "Renamed");
     let spec = build.calc.spec.clone();
     sets::normalize_sets(&mut build.doc.items, Some(&spec.borrow()));

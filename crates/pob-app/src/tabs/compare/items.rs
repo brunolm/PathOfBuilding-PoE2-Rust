@@ -12,7 +12,7 @@ use eframe::epaint::text::TextWrapping;
 use pob_calc::model::ItemRef;
 
 use self::expanded::{Line, item_lines, mod_map, show};
-use self::slots::{ItemCache, SlotRow, base_slots, copy_item_to_primary, equip_override, slot_rows};
+use self::slots::{ItemCache, SlotRow, base_slots, copy_item_to_primary, equip_override, has_weapon_set_3, slot_rows};
 use super::buy_similar::trade_url::slot_diff_label;
 use super::buy_similar::{BuySimilarPopup, SiteStats, TradePrefs};
 use super::entry::short_build_name;
@@ -83,7 +83,7 @@ impl ItemsView {
             ui.checkbox(&mut self.expanded, "Expanded mode");
         });
         ui.separator();
-        let layout = column_layout(ui);
+        let layout = column_layout(ui, has_weapon_set_3(cx.primary, &cx.entry.state));
         let rows = slot_rows(cx.primary, &cx.entry.state);
         let mut actions = Vec::new();
         egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
@@ -241,7 +241,7 @@ impl ItemsView {
         let parsed = self.items.get(&cx.entry.state.doc.items, item.id)?;
         let base = primary.compare_base()?;
         let output = primary.compare(&equip_override(primary, &row.equip_slot, &parsed))?;
-        let slot_label = row.label.trim_end_matches(" Swap");
+        let slot_label = pob_core::common::base_weapon_slot_name(&row.label);
         let mut header = format!("^7Equipping this item in {slot_label} will give you:");
         if let Some(current) = primary.calc.items_tab.slot_item(&row.equip_slot) {
             header.push_str(&format!("\n(replacing {}{}^7)", rarity_code(&current.rarity), current.name));
@@ -285,9 +285,9 @@ impl ItemsView {
     }
 }
 
-fn column_layout(ui: &Ui) -> ColumnLayout {
+fn column_layout(ui: &Ui, weapon_set_3: bool) -> ColumnLayout {
     let width = |text: &str, size: f32| ui.fonts_mut(|f| f.layout_job(colored_job(text, FontId::proportional(size), Color32::WHITE)).size().x);
-    let label_w = base_slots(true).iter().map(|l| width(&format!("^7{l}:"), 16.0)).fold(0.0, f32::max) + 2.0;
+    let label_w = base_slots(true, weapon_set_3).iter().map(|l| width(&format!("^7{l}:"), 16.0)).fold(0.0, f32::max) + 2.0;
     let diff_w = [(None, None), (Some("a"), Some("a")), (None, Some("a")), (Some("a"), None), (Some("a"), Some("b"))]
         .iter()
         .map(|(p, c)| width(&slot_diff_label(*p, *c), 14.0))

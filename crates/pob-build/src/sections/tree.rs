@@ -60,6 +60,10 @@ pub struct TreeSpec {
     pub sockets: Vec<(String, String)>,
     /// Attribute node overrides: Strength, Dexterity and Intelligence node lists.
     pub attribute_override: Option<[String; 3]>,
+    /// (node id, attribute name) of the other attribute overrides (`<other>` in `AttributeOverride`).
+    pub other_attribute_overrides: Vec<(String, String)>,
+    /// (node id, effect id) of the chosen multiple choice variants (`VariantOverride`).
+    pub variant_overrides: Vec<(String, String)>,
     /// (node id, note text).
     pub notes: Vec<(String, String)>,
 }
@@ -135,6 +139,14 @@ impl TreeSpec {
                     if let Some(o) = node.nodes().find(|c| c.elem == "AttributeOverride") {
                         let list = |k: &str| o.attr(k).unwrap_or_default().to_string();
                         spec.attribute_override = Some([list("strNodes"), list("dexNodes"), list("intNodes")]);
+                        for other in o.nodes().filter(|c| c.elem == "other") {
+                            let attr = |k: &str| other.attr(k).unwrap_or_default().to_string();
+                            spec.other_attribute_overrides.push((attr("id"), attr("dn")));
+                        }
+                    }
+                    for variant in node.nodes().filter(|c| c.elem == "VariantOverride") {
+                        let attr = |k: &str| variant.attr(k).unwrap_or_default().to_string();
+                        spec.variant_overrides.push((attr("nodeId"), attr("effectId")));
                     }
                 }
                 "Notes" => {
@@ -191,13 +203,18 @@ impl TreeSpec {
         }
         xml.push(sockets);
         let mut overrides = XmlNode::new("Overrides");
+        for (node_id, effect_id) in &self.variant_overrides {
+            overrides.push(XmlNode::new("VariantOverride").with_attr("nodeId", node_id).with_attr("effectId", effect_id));
+        }
         let [str_nodes, dex_nodes, int_nodes] = self.attribute_override.clone().unwrap_or_default();
-        overrides.push(
-            XmlNode::new("AttributeOverride")
-                .with_attr("strNodes", str_nodes)
-                .with_attr("dexNodes", dex_nodes)
-                .with_attr("intNodes", int_nodes),
-        );
+        let mut attribute_override = XmlNode::new("AttributeOverride")
+            .with_attr("strNodes", str_nodes)
+            .with_attr("dexNodes", dex_nodes)
+            .with_attr("intNodes", int_nodes);
+        for (id, dn) in &self.other_attribute_overrides {
+            attribute_override.push(XmlNode::new("other").with_attr("id", id).with_attr("dn", dn));
+        }
+        overrides.push(attribute_override);
         xml.push(overrides);
         if !self.notes.is_empty() {
             let mut notes = XmlNode::new("Notes");

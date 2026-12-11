@@ -23,7 +23,7 @@ pub fn separate_global_effects(skill: &ActiveSkill, mod_list: &StoreRef) {
             }
         }
         let Some(effect_type) = tag.str("effectType").map(str::to_string) else { continue };
-        add_to_buff(skill, &m, tag, effect_type, effect_name);
+        add_to_buff(skill, mod_list, &m, tag, effect_type, effect_name);
         remove_first(mod_list, &m);
     }
 }
@@ -44,12 +44,12 @@ fn effect_name(tag: &ModTag, skill_name: &str, minion_name: Option<&str>, has_mi
     name
 }
 
-fn add_to_buff(skill: &ActiveSkill, m: &ModRef, tag: &ModTag, ty: String, name: String) {
+fn add_to_buff(skill: &ActiveSkill, mod_list: &StoreRef, m: &ModRef, tag: &ModTag, ty: String, name: String) {
     let mut buffs = skill.buff_list.borrow_mut();
     let index = match buffs.iter().position(|b| b.ty == ty && b.name == name) {
         Some(index) => index,
         None => {
-            buffs.push(new_buff(skill, m, tag, ty, name));
+            buffs.push(new_buff(skill, mod_list, m, tag, ty, name));
             buffs.len() - 1
         }
     };
@@ -65,7 +65,7 @@ fn add_to_buff(skill: &ActiveSkill, m: &ModRef, tag: &ModTag, ty: String, name: 
     buff.mod_list.push(m.clone());
 }
 
-fn new_buff(skill: &ActiveSkill, m: &ModRef, tag: &ModTag, ty: String, name: String) -> Buff {
+fn new_buff(skill: &ActiveSkill, mod_list: &StoreRef, m: &ModRef, tag: &ModTag, ty: String, name: String) -> Buff {
     let str_field = |k: &str| tag.str(k).map(str::to_string);
     let mut buff = Buff {
         ty,
@@ -78,6 +78,7 @@ fn new_buff(skill: &ActiveSkill, m: &ModRef, tag: &ModTag, ty: String, name: Str
         stack_limit_var: str_field("effectStackLimitVar"),
         apply_not_player: tag.flag("applyNotPlayer"),
         apply_minions: tag.flag("applyMinions"),
+        remnants_affect_allies: tag.flag("remnant") && mod_list.flag(Some(&skill.skill_cfg().clone()), &["RemnantsAffectAllies"]),
         ..Default::default()
     };
     if m.source.as_deref() == Some(skill.granted_effect().mod_source.as_str()) {

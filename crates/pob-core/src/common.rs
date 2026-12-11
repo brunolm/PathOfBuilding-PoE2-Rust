@@ -66,6 +66,25 @@ pub fn format_round(val: f64, dec: i32) -> f64 {
     round_to(val, dec)
 }
 
+/// `weaponSetSlotSuffix`: the slot name suffix of each weapon set.
+const WEAPON_SET_SLOT_SUFFIX: [&str; 3] = ["", " Swap", " Set 3"];
+
+/// `baseWeaponSlotName`: "Weapon 1 Swap Jewel Socket 1" -> "Weapon 1 Jewel Socket 1".
+pub fn base_weapon_slot_name(slot_name: &str) -> String {
+    slot_name.replace(" Swap", "").replace(" Set 3", "")
+}
+
+/// `weaponSetSlotName`: ("Weapon 1 Jewel Socket 1", 3) -> "Weapon 1 Set 3 Jewel Socket 1".
+pub fn weapon_set_slot_name(slot_name: &str, weapon_set: u8) -> String {
+    let base = base_weapon_slot_name(slot_name);
+    let suffix = WEAPON_SET_SLOT_SUFFIX.get(usize::from(weapon_set).wrapping_sub(1)).copied().unwrap_or("");
+    let is_weapon = base.strip_prefix("Weapon ").and_then(|rest| rest.chars().next()).is_some_and(|c| c.is_ascii_digit());
+    if !is_weapon {
+        return base;
+    }
+    format!("{}{suffix}{}", &base[..8], &base[8..])
+}
+
 /// `sanitiseText`: normalises typographic characters and strips `<...>` markup, only
 /// when the text contains a byte >= 128 or `<`.
 pub fn sanitise_text(text: &str) -> String {
@@ -119,5 +138,15 @@ mod tests {
         assert_eq!(sanitise_text("plain"), "plain");
         assert_eq!(sanitise_text("a\u{2013}b <x>c</x>"), "a-b c");
         assert_eq!(sanitise_text("Mj\u{f6}lner"), "Mjolner");
+    }
+
+    #[test]
+    fn weapon_slot_names() {
+        assert_eq!(base_weapon_slot_name("Weapon 1 Swap Jewel Socket 1"), "Weapon 1 Jewel Socket 1");
+        assert_eq!(base_weapon_slot_name("Weapon 2 Set 3"), "Weapon 2");
+        assert_eq!(weapon_set_slot_name("Weapon 1 Jewel Socket 1", 3), "Weapon 1 Set 3 Jewel Socket 1");
+        assert_eq!(weapon_set_slot_name("Weapon 2 Set 3", 2), "Weapon 2 Swap");
+        assert_eq!(weapon_set_slot_name("Weapon 1 Swap", 1), "Weapon 1");
+        assert_eq!(weapon_set_slot_name("Helmet", 2), "Helmet");
     }
 }

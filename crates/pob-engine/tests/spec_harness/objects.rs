@@ -25,7 +25,13 @@ pub enum Obj {
     Store(StoreRef),
     Cfg(Rc<ModCfg>),
     Output(OutputRef),
-    Misc(Rc<pob_calc::calcs::MiscCalculator>),
+    Misc(Rc<Misc>),
+}
+
+/// A misc calculator and the build it calculates, whose spec supplies `addNodes`.
+pub struct Misc {
+    pub calc: pob_calc::calcs::MiscCalculator,
+    pub build: Rc<pob_calc::model::CalcBuild>,
 }
 
 impl Obj {
@@ -603,6 +609,39 @@ pub fn parse_mod(lua: &Lua, line: String) -> mlua::Result<(LuaValue, Option<Stri
     Ok((LuaValue::Table(t), extra))
 }
 
+/// `tree:ProcessStats(node)` on a node's stat lines: `{ sd, mods, unknown, extra, modKey }`,
+/// with `mods` indexed like the split `sd`.
+pub fn process_stats(lua: &Lua, (sd, node_type, id): (Vec<String>, Option<String>, Option<String>)) -> mlua::Result<mlua::Table> {
+    let node_type = node_type.as_deref().and_then(pob_tree::NodeType::parse).unwrap_or(pob_tree::NodeType::Normal);
+    let mut content = pob_tree::NodeContent::new("", sd);
+    let parser = |line: &str| pob_modparser::parse_mod(line, false);
+    pob_tree::stats::process_stats(&mut content, node_type, id.as_deref().unwrap_or(""), &parser, 1);
+    let mods = lua.create_table()?;
+    for (i, line) in content.mods.iter().enumerate() {
+        let Some(line) = line else { continue };
+        let entry = lua.create_table()?;
+        if let Some(list) = &line.list {
+            let t = lua.create_table()?;
+            for m in list {
+                t.push(mod_to_lua(lua, m)?)?;
+            }
+            entry.set("list", t)?;
+        }
+        entry.set("extra", line.extra.clone())?;
+        if line.combined {
+            entry.set("combined", true)?;
+        }
+        mods.set(i + 1, entry)?;
+    }
+    let result = lua.create_table()?;
+    result.set("sd", lua.create_sequence_from(content.sd.iter().cloned())?)?;
+    result.set("mods", mods)?;
+    result.set("unknown", content.unknown.then_some(true))?;
+    result.set("extra", content.extra.then_some(true))?;
+    result.set("modKey", content.mod_key.clone())?;
+    Ok(result)
+}
+
 const DMG_TYPES: [&str; 5] = ["Physical", "Lightning", "Cold", "Fire", "Chaos"];
 
 fn actor_of(id: usize) -> mlua::Result<ActorRef> {
@@ -702,20 +741,44 @@ fn warning_entry(lua: &Lua, kind: &str, line: &str) -> mlua::Result<LuaValue> {
     lua.create_sequence_from(numbers).map(LuaValue::Table)
 }
 
-/// The misc calculator's function: the outputs with `repItemRaw` in `repSlotName`.
-pub fn misc_calc(lua: &Lua, id: usize, rep_slot_name: Option<String>, rep_item_raw: Option<String>) -> mlua::Result<LuaValue> {
-    let calculator = with_obj(id, |o| match o {
+/// The misc calculator function: `calcFunc(override, useFullDPS, { fullDPSOnly })`, with the
+/// override's `repSlotName`, `repItem` and `addNodes` (as node ids).
+pub fn misc_calc(lua: &Lua, id: usize, args: MiscCalcArgs) -> mlua::Result<LuaValue> {
+    let misc = with_obj(id, |o| match o {
         Obj::Misc(m) => Ok(m.clone()),
         _ => Err(mlua::Error::runtime("rust harness: misc calculator handle expected")),
     })??;
+    let MiscCalcArgs { rep_slot_name, rep_item_raw, add_nodes, use_full_dps, full_dps_only } = args;
     let rep_item = rep_item_raw.map(|raw| {
         let ctx = pob_items::ItemContext::new(&pob_engine::parse_item_line);
         let mut item = pob_items::Item::new(&ctx, &raw, None, false);
         item.build_mod_list(&ctx);
         Rc::new(pob_engine::items::calc_item(&ctx, &item))
     });
-    let over = pob_calc::model::Override { rep_slot_name, rep_item, ..Default::default() };
-    handle(lua, Obj::Output(calculator.calc(&over, None)))
+    let add_nodes = {
+        let spec = misc.build.spec.borrow();
+        add_nodes.iter().filter_map(|id| spec.node(*id)).map(|n| Rc::new(n.clone())).collect()
+    };
+    let over = pob_calc::model::Override { rep_slot_name, rep_item, add_nodes, ..Default::default() };
+    if full_dps_only && use_full_dps == Some(true) && !misc.calc.base_output.borrow().value("FullDPS").is_nil() {
+        let full = misc.calc.full_dps_only(&over);
+        let output = pob_calc::model::Output::new_ref();
+        for key in ["SkillDPS", "FullDPS", "FullDotDPS"] {
+            if let Some(value) = full.get(key) {
+                output.borrow_mut().set(key, value.clone());
+            }
+        }
+        return handle(lua, Obj::Output(output));
+    }
+    handle(lua, Obj::Output(misc.calc.calc(&over, use_full_dps)))
+}
+
+pub struct MiscCalcArgs {
+    pub rep_slot_name: Option<String>,
+    pub rep_item_raw: Option<String>,
+    pub add_nodes: Vec<pob_tree::NodeId>,
+    pub use_full_dps: Option<bool>,
+    pub full_dps_only: bool,
 }
 
 fn breakdown_to_lua(lua: &Lua, breakdown: &pob_calc::breakdown::Breakdown) -> mlua::Result<mlua::Table> {

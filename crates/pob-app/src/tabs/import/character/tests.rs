@@ -208,6 +208,8 @@ fn reimport_preserves_group_state() {
         groups[0].include_in_full_dps = Some(true);
         groups[0].main_active_skill = Some(2.0);
         groups[0].gem_list[1].enabled = false;
+        groups[0].set1 = false;
+        groups[0].set3 = false;
     }
     build.reload();
 
@@ -218,6 +220,7 @@ fn reimport_preserves_group_state() {
     assert_eq!(group.main_active_skill, Some(2.0));
     assert_eq!(group.gem_list[0].level, Some(2.0));
     assert!(!group.gem_list[1].enabled);
+    assert_eq!(group.weapon_sets(), [false, true, false]);
     let live = build.calc.skills_tab.borrow();
     assert_eq!(live.socket_group_list.len(), 1);
 }

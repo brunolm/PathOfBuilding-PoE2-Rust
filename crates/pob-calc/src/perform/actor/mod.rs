@@ -10,7 +10,7 @@ use pob_core::{Mod, ModType, Value};
 
 pub(crate) use attribs::do_actor_attribs_conditions;
 pub(crate) use buffs::{
-    LEGACIES, Legacy, determine_curse_priority, get_cached_output_value, merge_buff, merge_keystones, set_spectre_source,
+    LEGACIES, Legacy, determine_curse_priority, get_cached_output_value, merge_buff, merge_buff_into, merge_keystones, set_spectre_source,
 };
 pub use charges::action_speed_mod;
 pub(crate) use charges::do_actor_charges;

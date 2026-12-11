@@ -134,7 +134,6 @@ pub(super) fn skill_pass(ctx: &mut Ctx) {
     let (mut minion_type_count, mut ammo_type_count, mut grenade_type_count) = (0.0, 0.0, 0.0);
     let mut minion_count: Vec<String> = Vec::new();
     let (mut minion_type, mut ammo_type, mut grenade_type) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
-    let mut max_purple_flame_chaos_gain: f64 = 0.0;
     for skill in env.player.active_skills() {
         let skill_list = skill.skill_mod_list();
         let skill_cfg = skill.skill_cfg().clone();
@@ -256,26 +255,10 @@ pub(super) fn skill_pass(ctx: &mut Ctx) {
             skill.set_data("triggered", true);
             skill.set_data("triggerTime", 60.0 * 1000.0);
         }
-        if name == "Into the Breach" && !mod_db.flag(None, &["BreachFlameOnlyRed"]) && !mod_db.flag(None, &["BreachFlameOnlyBlue"]) {
-            let base_chaos_gain = skill_list.sum(ModType::Base, None, &["BreachFlameChaosGain"]);
-            if base_chaos_gain > 0.0 {
-                let remnant_effect_mod = mod_mult(&skill_list, None, &["RemnantEffect"]);
-                let doubled = if mod_db.flag(None, &["BreachFlameEffectDoubled"]) { 2.0 } else { 1.0 };
-                let per_flame = (base_chaos_gain * remnant_effect_mod * doubled).floor();
-                max_purple_flame_chaos_gain = max_purple_flame_chaos_gain.max(per_flame);
-            }
-        }
         if name == "Reflection" || skill.data_flag("triggeredBySaviour") {
             *skill.info_message.borrow_mut() = Some("Triggered by a Crit from The Saviour".into());
             *skill.info_trigger.borrow_mut() = Some("Saviour".into());
         }
-    }
-    let purple_flame_count = mod_db.sum(ModType::Base, None, &["Multiplier:PurpleFlamesCount"]);
-    if purple_flame_count > 0.0 && max_purple_flame_chaos_gain > 0.0 {
-        let tag = global_effect("Buff").with("effectName", "Into the Breach");
-        mod_db.add_mod(
-            src_mod("DamageGainAsChaos", ModType::Base, max_purple_flame_chaos_gain * purple_flame_count, "Into the Breach").with_tag(tag),
-        );
     }
 
     let mut out = output.borrow_mut();

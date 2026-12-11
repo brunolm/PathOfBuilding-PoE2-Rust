@@ -22,6 +22,7 @@ pub struct AllocCounts {
     pub sockets: u32,
     pub weapon_set1: u32,
     pub weapon_set2: u32,
+    pub weapon_set3: u32,
 }
 
 /// `PassiveSpec:CanPathThroughAllocMode`: normal allocation can only use normal nodes,
@@ -142,6 +143,7 @@ impl PassiveSpec {
         let target_ascendancy = node.ascendancy_name().is_some();
         if !node.intuitive_leap_likes_affecting.is_empty() {
             let mode = if target_ascendancy || self.is_global_node(node) { 0 } else { self.alloc_mode };
+            self.choose_default_variant(id);
             self.alloc_single(id, mode);
         } else {
             for path_id in path.nodes {
@@ -151,6 +153,8 @@ impl PassiveSpec {
                 self.alloc_single(path_id, mode);
                 if is_attribute {
                     self.switch_attribute_node(path_id, self.attribute_index.unwrap_or(1));
+                } else {
+                    self.choose_default_variant(path_id);
                 }
             }
         }
@@ -163,6 +167,17 @@ impl PassiveSpec {
 
     fn is_global_node(&self, node: &SpecNode) -> bool {
         matches!(node.node_type(), NodeType::Keystone | NodeType::Socket) || node.base.contain_jewel_socket
+    }
+
+    /// A multiple choice variant node allocated without a choice takes its first option.
+    fn choose_default_variant(&mut self, id: NodeId) {
+        let base = &self.nodes[&id].base;
+        if !base.is_multiple_choice_variant || self.hash_overrides.contains_key(&id) {
+            return;
+        }
+        if let Some(effect_id) = base.options.list().first().and_then(|o| o.effect_id) {
+            self.switch_variant_node(id, effect_id);
+        }
     }
 
     /// For multiple choice passives, only one option of the allocated parent may be allocated.
@@ -187,7 +202,11 @@ impl PassiveSpec {
         node.alloc = false;
         node.alloc_mode = 0;
         let is_mastery = node.node_type() == NodeType::Mastery;
+        let is_variant = node.base.is_multiple_choice_variant;
         self.alloc_nodes.remove(&id);
+        if is_variant {
+            self.hash_overrides.remove(&id);
+        }
         if is_mastery {
             self.add_mastery_effect_options_to_node(id);
             self.mastery_selections.remove(&id);
@@ -198,7 +217,8 @@ impl PassiveSpec {
     pub fn dealloc_node(&mut self, id: NodeId) {
         let Some(node) = self.nodes.get(&id) else { return };
         for dep in node.depends.clone() {
-            if self.nodes[&dep].base.is_attribute {
+            let base = &self.nodes[&dep].base;
+            if base.is_attribute || base.is_multiple_choice_variant {
                 self.hash_overrides.remove(&dep);
             }
             self.dealloc_single_node(dep);
@@ -225,6 +245,7 @@ impl PassiveSpec {
             match node.alloc_mode {
                 1 => counts.weapon_set1 += 1,
                 2 => counts.weapon_set2 += 1,
+                3 => counts.weapon_set3 += 1,
                 _ => {}
             }
         }

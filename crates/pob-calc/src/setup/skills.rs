@@ -9,6 +9,7 @@ use pob_core::{Table, Value};
 use super::supports::{GroupCfg, GroupKey, SupportLists, add_best_support, apply_gem_and_socket_mods, group_cfg, group_slot_name};
 use crate::active_skill::{build_active_skill_mod_list, create_active_skill};
 use crate::model::env::{MoteCount, Requirement};
+use crate::mod_store::ModStore;
 use crate::model::{Env, GemRef, GroupRef, Mode, SkillEffect, SkillRef, StatSetSel, TableExt, table_ref};
 
 /// `env.player.weaponData1/2` from the equipped weapons (or the class's unarmed data).
@@ -347,6 +348,28 @@ pub fn ensure_main_skill(env: &Env) {
     let skill = create_active_skill(Rc::new(default), Vec::new(), env, &env.player, None, None);
     *env.player.main_skill.borrow_mut() = Some(skill.clone());
     env.player.active_skill_list.borrow_mut().push(skill);
+}
+
+/// `env.player.grenadesUseMainHandMartialWeapon`. Weapon eligibility is checked before
+/// `CalcPerform` merges keystone modifiers, so the keystone's own mods are read here.
+pub fn set_grenade_weapon_rule(env: &Env) {
+    const FLAG: &str = "GrenadesUseMainHandMartialWeapon";
+    let from_keystone = || {
+        let spec = env.spec.borrow();
+        let Some(&keystone) = spec.tree.keystone_map.get("Trarthan Ingenuity") else { return false };
+        let Some(content) = spec.tree.keystone_content(keystone) else { return false };
+        let granted = env.mod_db.list(None, &["Keystone"]).iter().any(|v| v.as_str() == Some(content.dn.as_str()));
+        if !granted {
+            return false;
+        }
+        let list = ModStore::new_list(None);
+        for m in &content.mod_list {
+            list.add_mod(Rc::new(m.clone()));
+        }
+        list.flag(None, &[FLAG])
+    };
+    let rule = env.mod_db.flag(None, &[FLAG]) || from_keystone();
+    env.player.grenades_use_main_hand_martial_weapon.set(rule);
 }
 
 /// Builds every skill mod list; skills granted by support gems go last because they

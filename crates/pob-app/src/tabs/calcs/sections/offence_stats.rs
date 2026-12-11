@@ -365,6 +365,7 @@ pub(super) const SKILL_TYPE_STATS: Section = sec(1, "SkillTypeStats", 1, colour:
         row("Remnant Effect Mod", &[
             c("x {2:output:RemnantEffectMod}", &[bd("RemnantEffectMod"), m("RemnantEffect").cfg("skill")]),
         ]).have("RemnantEffectMod"),
+        row("Remnant Recipient", &[c("Allies in Presence", &[m("RemnantsAffectAllies").cfg("skill")])]).have("RemnantsAffectAllies"),
         row("Life per Remnant", &[c("{0:output:LifeGainPerRemnant}", &[bd("LifeGainPerRemnant")])]).have("LifeGainPerRemnant"),
         row("Mana per Remnant", &[c("{0:output:ManaGainPerRemnant}", &[bd("ManaGainPerRemnant")])]).have("ManaGainPerRemnant"),
         row("Chaos Gain/Flame", &[c("{0:output:ChaosGainPerFlame}%", &[bd("ChaosGainPerFlame")])]).have("ChaosGainPerFlame"),

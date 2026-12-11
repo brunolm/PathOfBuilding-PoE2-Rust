@@ -15,4 +15,5 @@ spec_harness::spec_cases! { "TestMiscCalculator_spec.lua";
     misccalculator_repitem_behaviour_removes_the_off_hand_quiver_when_using_a_two_handed_weapo: "MiscCalculator repItem behaviour removes the off-hand quiver when using a two-handed weapon with Giant's Blood",
     misccalculator_repitem_behaviour_unequips_the_off_hand_focus_when_replacing_weapon_1_with: "MiscCalculator repItem behaviour unequips the off-hand focus when replacing weapon 1 with two-handed weapons",
     misccalculator_repitem_behaviour_unequips_unique_off_hand_sceptre_when_using_a_talisman_wi: "MiscCalculator repItem behaviour unequips unique off-hand sceptre when using a talisman with Lord of the Wilds",
+    misccalculator_repitem_behaviour_stacks_less_wand_bonus_modifiers_multiplicatively_with_re: "MiscCalculator repItem behaviour stacks less wand bonus modifiers multiplicatively with reduced modifiers",
 }

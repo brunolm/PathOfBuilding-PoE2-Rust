@@ -107,6 +107,9 @@ fn apply_group_state(group: &mut SocketGroup, state: SocketGroup) {
     group.enabled = state.enabled;
     group.include_in_full_dps = state.include_in_full_dps;
     group.group_count = state.group_count;
+    group.set1 = state.set1;
+    group.set2 = state.set2;
+    group.set3 = state.set3;
     group.label = state.label;
     group.main_active_skill = state.main_active_skill;
     group.main_active_skill_calcs = state.main_active_skill_calcs;
@@ -357,6 +360,8 @@ mod tests {
         let mut old = import(&[effigy.clone(), fireball.clone()], &Weapons::default());
         old[0].include_in_full_dps = Some(true);
         old[0].main_active_skill = Some(2.0);
+        old[0].set1 = false;
+        old[0].set3 = false;
         old[0].gem_list[1].enabled = false;
         old[1].enabled = false;
         let prior = PriorSkills::take(&mut old, 2.0);
@@ -368,6 +373,7 @@ mod tests {
         assert_eq!(groups[0].gem_list[0].name_spec, "Dark Effigy");
         assert_eq!(groups[0].include_in_full_dps, Some(true));
         assert_eq!(groups[0].main_active_skill, Some(2.0));
+        assert_eq!(groups[0].weapon_sets(), [false, true, false]);
         assert_eq!(groups[0].gem_list[0].level, Some(2.0));
         assert!(!groups[0].gem_list[1].enabled);
         assert!(!groups[1].enabled);

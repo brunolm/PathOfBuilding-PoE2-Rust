@@ -52,16 +52,17 @@ pub fn show(ui: &mut Ui, cx: &TipContext, tips: &mut TooltipCache, display: &mut
         }
     });
     ui.add_space(8.0);
-    let second = doc.active_item_set().is_some_and(|s| s.use_second_weapon_set);
+    let selected = doc.active_item_set().map_or(1, |s| s.weapon_set);
+    let weapon_set_count = cx.build.weapon_set_count();
     ui.horizontal(|ui| {
         ui.label("Equipped items:");
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.add_space(20.0);
-            if ui.selectable_label(second, "II").clicked() && !second {
-                actions.push(Action::UseSecondWeaponSet(true));
-            }
-            if ui.selectable_label(!second, "I").clicked() && second {
-                actions.push(Action::UseSecondWeaponSet(false));
+            for set in (1..=weapon_set_count).rev() {
+                let is_selected = selected == set;
+                if ui.selectable_label(is_selected, "I".repeat(usize::from(set))).clicked() && !is_selected {
+                    actions.push(Action::SelectWeaponSet(set));
+                }
             }
             ui.label(RichText::new("Weapon Set:").small());
         });

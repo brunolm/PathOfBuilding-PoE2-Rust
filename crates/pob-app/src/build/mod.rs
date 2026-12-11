@@ -238,7 +238,7 @@ impl BuildScreen {
         let output = &self.state.stats.player.output;
         let num = |k: &str| output.get(k).and_then(pob_core::Value::as_num).unwrap_or(0.0);
         let counts = self.state.spec().count_alloc_nodes();
-        self.progress = self.acts.estimate(&counts, num("ExtraPoints"), num("PassivePointsToWeaponSetPoints"));
+        self.progress = self.acts.estimate(&counts, num("ExtraPoints"), num("PassivePointsToWeaponSetPoints"), self.state.weapon_set_count());
         if self.state.doc.build.character_level_auto_mode && self.state.doc.build.character_level != self.progress.level {
             self.state.doc.build.character_level = self.progress.level;
             self.state.rebuild();

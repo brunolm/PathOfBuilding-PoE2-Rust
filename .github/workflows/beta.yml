@@ -1,7 +1,7 @@
 name: Beta
 on:
   schedule:
-    - cron: '0 0 * * 5'
+    - cron: '0 0 * * 2'
   workflow_dispatch:
 
 # A weekly pre-release of dev for users with "Opt-in to weekly beta test builds", skipped when

@@ -10,8 +10,8 @@ mod support;
 
 use std::sync::Arc;
 
-use pob_tree::spec::{GrantedPassive, GrantedSlotOverride, JewelItem, SpecItems, XmlElement, XmlNode};
-use pob_tree::{NodeId, PassiveSpec};
+use pob_tree::spec::{GrantedPassive, GrantedSlotOverride, JewelItem, NodeListImport, SpecItems, XmlElement, XmlNode};
+use pob_tree::{NodeId, NodeType, PassiveSpec};
 use support::{TestBuild, alloc_summary, amulet, lua, lua_strings, rare_jewel, voices};
 
 const VOICES_SLOT_1: NodeId = 62152;
@@ -527,18 +527,112 @@ fn weapon_set_allocation_cannot_originate_from_another_weapon_set_path() {
 
 #[test]
 fn weapon_set_allocation_paths_around_jewel_sockets() {
-    // The 1.0 tree no longer paths through this socket.
-    let mut b = TestBuild::with_version("0_5");
-    alloc(&mut b.spec, 56651, 0);
-    assert!(b.spec.nodes[&26432].path.as_ref().is_some_and(|p| p.contains(&60735)));
+    let mut b = TestBuild::new();
+    alloc(&mut b.spec, 3775, 0);
+    assert_eq!(b.spec.nodes[&23788].dn(), "Jewel Socket");
+    assert!(b.spec.nodes[&11153].path.as_ref().is_some_and(|p| p.contains(&23788)));
 
-    alloc(&mut b.spec, 26432, 1);
+    alloc(&mut b.spec, 11153, 1);
 
-    assert!(!b.spec.nodes[&60735].alloc);
-    assert_lua_alloc_summary(
-        &b.spec,
-        "build.treeTab:ConvertToVersion('0_5', true) spec = build.spec __ps.allocNode(spec, 56651, 0) __ps.allocNode(spec, 26432, 1)",
+    assert!(!b.spec.nodes[&23788].alloc);
+    assert_lua_alloc_summary(&b.spec, "__ps.allocNode(spec, 3775, 0) __ps.allocNode(spec, 11153, 1)");
+}
+
+#[test]
+fn saves_and_loads_weapon_set_3_passives() {
+    let mut b = TestBuild::new();
+    alloc(&mut b.spec, 35660, 3);
+    alloc(&mut b.spec, 18548, 3);
+    let saved = b.spec.save();
+    assert!(saved.elements().any(|e| e.elem == "WeaponSet3"), "saves a WeaponSet3 element");
+
+    let mut spec = b.new_spec();
+    spec.load(&saved, "weapon_set_3.xml").unwrap();
+
+    assert_eq!(spec.nodes[&35660].alloc_mode, 3);
+    assert_eq!(spec.nodes[&18548].alloc_mode, 3);
+    assert_lua_alloc_summary(&spec, "__ps.allocNode(spec, 35660, 3) __ps.allocNode(spec, 18548, 3)");
+}
+
+#[test]
+fn saves_and_restores_multiple_choice_variant_overrides_without_changing_the_shared_tree() {
+    // Lua orders `linked` by table iteration, so the Warrior-side node is the one Lua picks.
+    let want = lua(
+        r#"local spec = build.spec
+        local nodeId, node = __ps.findNodeByName(spec, "Path Seeker")
+        spec:SelectClass(spec.tree.classNameMap.Ranger)
+        spec:SelectAscendClass(spec.tree.ascendNameMap.Pathfinder.ascendClassId)
+        spec:SwitchVariantNode(nodeId, 57253)
+        spec:AllocNode(node)
+        local warriorNode
+        for _, candidate in ipairs(spec.nodes[spec.tree.classStartNodeNameMap.Warrior].linked) do
+            if candidate.type == "Normal" and candidate.path then
+                warriorNode = candidate
+                break
+            end
+        end
+        spec:AllocNode(warriorNode)
+        local xml = { }
+        spec:Save(xml)
+        local restored = new("PassiveSpec"):PassiveSpec(build, latestTreeVersion)
+        restored:Load(xml, "variant-test.xml")
+        return {
+            id = nodeId, warrior = warriorNode.id, allocated = __ps.allocSummary(spec), restored = __ps.allocSummary(restored),
+            restoredDn = restored.nodes[nodeId].dn,
+        }"#,
     );
+    let mut b = TestBuild::new();
+    let id = b.find_node_by_name("Path Seeker");
+    assert_eq!(want["id"], id);
+    let tree = b.spec.tree.clone();
+    b.spec.select_class(tree.class_name_map["Ranger"]);
+    b.spec.select_ascend_class(tree.ascend_name_map["Pathfinder"].ascend_class_id);
+    assert!(b.spec.switch_variant_node(id, 57253));
+    b.spec.alloc_node(id, None);
+    assert!(b.spec.nodes[&id].alloc);
+    assert_eq!(b.spec.hash_overrides[&id].dn, "Path of the Warrior");
+    assert_eq!(*b.spec.hash_overrides[&id].sd, ["Can Allocate Passive Skills from the Warrior's starting point", "Grants 4 Passive Skill Points"]);
+    assert!(!b.spec.switch_variant_node(id, 1));
+    assert_eq!(b.spec.hash_overrides[&id].variant_effect_id, Some(57253));
+    assert_eq!(tree.nodes[&id].dn(), "Path Seeker");
+
+    let warrior_node = want["warrior"].as_u64().unwrap() as NodeId;
+    assert!(b.spec.nodes[&tree.class_start_node_name_map["Warrior"]].linked.contains(&warrior_node));
+    assert_eq!(b.spec.nodes[&warrior_node].node_type(), NodeType::Normal);
+    assert!(b.spec.nodes[&warrior_node].path.is_some());
+    b.spec.alloc_node(warrior_node, None);
+    assert!(b.spec.nodes[&warrior_node].alloc);
+    assert_eq!(lua_strings(&want["allocated"]), alloc_summary(&b.spec));
+
+    let mut restored = b.new_spec();
+    restored.load(&b.spec.save(), "variant-test.xml").unwrap();
+    assert!(restored.nodes[&id].alloc);
+    assert!(restored.nodes[&warrior_node].alloc);
+    assert_eq!(restored.hash_overrides[&id].variant_effect_id, Some(57253));
+    assert_eq!(restored.hash_overrides[&id].dn, "Path of the Warrior");
+    assert_eq!(lua_strings(&want["restored"]), alloc_summary(&restored));
+    assert_eq!(want["restoredDn"], restored.nodes[&id].dn());
+
+    let state = b.spec.create_undo_state();
+    assert!(b.spec.switch_variant_node(id, 12795));
+    b.spec.build_all_depends_and_paths();
+    assert_eq!(b.spec.nodes[&id].dn(), "Path of the Sorceress");
+    assert!(!b.spec.nodes[&warrior_node].alloc);
+    b.spec.restore_undo_state(&state, None);
+    assert_eq!(b.spec.nodes[&id].dn(), "Path of the Warrior");
+    assert!(b.spec.nodes[&warrior_node].alloc);
+
+    let mut older = TestBuild::with_version("0_5").spec;
+    older.import_from_node_list(NodeListImport {
+        class_id: older.cur_class_id.unwrap(),
+        secondary_ascend_class_id: Some(0),
+        hash_overrides: b.spec.hash_overrides.clone(),
+        ..Default::default()
+    });
+    assert!(!older.hash_overrides.contains_key(&id));
+    assert_eq!(older.nodes[&id].dn(), "Path Seeker");
+    b.spec.dealloc_node(id);
+    assert!(!b.spec.hash_overrides.contains_key(&id));
 }
 
 /// The spec's `allocNode(spec, nodeId, allocMode)`.

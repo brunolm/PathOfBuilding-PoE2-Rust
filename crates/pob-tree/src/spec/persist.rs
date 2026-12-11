@@ -188,14 +188,15 @@ impl PassiveSpec {
                 }
             }
         }
-        for over in xml.elements().filter(|e| e.elem == "Overrides").flat_map(|e| e.elements()) {
-            if over.elem != "AttributeOverride" {
-                continue;
-            }
-            for (attr, index) in [("strNodes", 1), ("dexNodes", 2), ("intNodes", 3)] {
-                for id in digit_runs(over.attr(attr).unwrap_or_default()) {
-                    self.switch_attribute_node(id, index);
-                }
+        let overrides: Vec<&XmlElement> = xml.elements().filter(|e| e.elem == "Overrides").flat_map(|e| e.elements()).collect();
+        let mut variant_overrides = BTreeMap::new();
+        for over in overrides.iter().filter(|o| o.elem == "VariantOverride") {
+            let id = over.attr("nodeId").and_then(lua_tonumber).map(|n| n as NodeId);
+            let effect_id = over.attr("effectId").and_then(lua_tonumber).map(|n| n as u32);
+            if let (Some(id), Some(effect_id)) = (id, effect_id)
+                && self.switch_variant_node(id, effect_id)
+            {
+                variant_overrides.insert(id, self.hash_overrides[&id].clone());
             }
         }
         let secondary = match xml.attr("secondaryAscendClassId") {
@@ -209,10 +210,24 @@ impl PassiveSpec {
             secondary_ascend_class_id: secondary,
             hash_list,
             weapon_sets,
-            hash_overrides: self.hash_overrides.clone(),
+            hash_overrides: variant_overrides,
             mastery_effects,
             tree_version: None,
         });
+        // Attribute options can depend on allocated nodes, so they are applied once the allocation is known.
+        for over in overrides.iter().filter(|o| o.elem == "AttributeOverride") {
+            for (attr, name) in [("strNodes", "Strength"), ("dexNodes", "Dexterity"), ("intNodes", "Intelligence")] {
+                for id in digit_runs(over.attr(attr).unwrap_or_default()) {
+                    self.switch_attribute_node(id, self.get_attribute_index_for_node_id(id, name));
+                }
+            }
+            for other in over.elements().filter(|o| o.elem == "other") {
+                let Some(id) = other.attr("id").and_then(lua_tonumber).map(|n| n as NodeId) else { continue };
+                let index = self.get_attribute_index_for_node_id(id, other.attr("dn").unwrap_or_default());
+                self.switch_attribute_node(id, index);
+            }
+        }
+        self.build_all_depends_and_paths();
         Ok(())
     }
 
@@ -286,23 +301,32 @@ impl PassiveSpec {
     }
 
     fn save_overrides(&self) -> XmlElement {
+        let mut overrides = XmlElement::new("Overrides");
         let mut lists: [Vec<NodeId>; 3] = Default::default();
+        let mut others = Vec::new();
         for (&id, content) in &self.hash_overrides {
-            if !self.tree.nodes.get(&id).is_some_and(|n| n.is_attribute) {
-                continue;
-            }
-            match content.dn.as_str() {
-                "Strength" => lists[0].push(id),
-                "Dexterity" => lists[1].push(id),
-                "Intelligence" => lists[2].push(id),
-                _ => {}
+            let Some(tree_node) = self.tree.nodes.get(&id) else { continue };
+            if tree_node.is_attribute {
+                match content.dn.as_str() {
+                    "Strength" => lists[0].push(id),
+                    "Dexterity" => lists[1].push(id),
+                    "Intelligence" => lists[2].push(id),
+                    dn => others.push(XmlNode::Element(XmlElement::new("other").with_attr("id", id.to_string()).with_attr("dn", dn))),
+                }
+            } else if tree_node.is_multiple_choice_variant
+                && let Some(effect_id) = content.variant_effect_id
+            {
+                let variant = XmlElement::new("VariantOverride").with_attr("nodeId", id.to_string()).with_attr("effectId", effect_id.to_string());
+                overrides.children.push(XmlNode::Element(variant));
             }
         }
-        let attr = XmlElement::new("AttributeOverride")
+        let mut attr = XmlElement::new("AttributeOverride")
             .with_attr("strNodes", join_ids(&lists[0]))
             .with_attr("dexNodes", join_ids(&lists[1]))
             .with_attr("intNodes", join_ids(&lists[2]));
-        XmlElement { elem: "Overrides".into(), children: vec![XmlNode::Element(attr)], ..Default::default() }
+        attr.children = others;
+        overrides.children.push(XmlNode::Element(attr));
+        overrides
     }
 
     /// `PassiveSpec:ImportFromNodeList`: replaces class, ascendancy and allocation.
@@ -325,7 +349,15 @@ impl PassiveSpec {
         self.hash_overrides = import.hash_overrides;
         self.mastery_selections = import.mastery_effects.into_iter().filter(|(_, e)| *e < 65536).collect();
         let overrides: Vec<(NodeId, NodeContent)> = self.hash_overrides.iter().map(|(k, v)| (*k, v.clone())).collect();
-        for (id, over) in overrides {
+        for (id, mut over) in overrides {
+            // Variant overrides are rebuilt from this tree's options: they may come from another tree version.
+            if let Some(effect_id) = over.variant_effect_id {
+                if !self.switch_variant_node(id, effect_id) {
+                    self.hash_overrides.remove(&id);
+                    continue;
+                }
+                over = self.hash_overrides[&id].clone();
+            }
             if self.nodes.contains_key(&id) {
                 self.replace_node(id, &over);
             }

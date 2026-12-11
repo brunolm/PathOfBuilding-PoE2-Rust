@@ -1284,6 +1284,10 @@ pub(crate) fn fill(l: &mut PatternList) {
             ),
         ]
     }));
+    l.set("(%d+)%% reduced movement speed penalty while readied", Entry::func(|a| {
+        let num = arg(a, 0);
+        list![md!("MovementSpeedPenalty", "INC", neg(num), tbl! { type = "Condition", var = "Readied" })]
+    }));
     l.set("(%d+)%% less movement speed penalty from using skills while moving", Entry::func(|a| {
         let num = arg(a, 0);
         list![md!("MovementSpeedPenalty", "MORE", neg(num))]

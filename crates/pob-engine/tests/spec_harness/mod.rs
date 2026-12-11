@@ -50,6 +50,9 @@ fn boot() -> Oracle {
     oracle
 }
 
+/// `__rs_misc_calc(calculator, repSlotName, repItemRaw, addNodeIds, useFullDPS, fullDPSOnly)`.
+type MiscCalcCall = (usize, Option<String>, Option<String>, Option<Vec<pob_tree::NodeId>>, Option<bool>, Option<bool>);
+
 fn register(lua: &Lua) -> mlua::Result<()> {
     let globals = lua.globals();
     globals.set(
@@ -65,13 +68,22 @@ fn register(lua: &Lua) -> mlua::Result<()> {
     )?;
     globals.set(
         "__rs_misc_calculator",
-        lua.create_function(|lua, (xml, mods, enemy_mods): (String, mlua::Table, mlua::Table)| misc_calculator(lua, &xml, mods, enemy_mods))?,
+        lua.create_function(|lua, (xml, mods, enemy_mods, synthetic): (String, mlua::Table, mlua::Table, mlua::Table)| {
+            misc_calculator(lua, &xml, mods, enemy_mods, synthetic)
+        })?,
     )?;
     globals.set(
         "__rs_misc_calc",
-        lua.create_function(|lua, (id, slot, raw): (usize, Option<String>, Option<String>)| objects::misc_calc(lua, id, slot, raw))?,
+        lua.create_function(
+            |lua, (id, rep_slot_name, rep_item_raw, add_nodes, use_full_dps, full_dps_only): MiscCalcCall| {
+                let add_nodes = add_nodes.unwrap_or_default();
+                let full_dps_only = full_dps_only.unwrap_or(false);
+                objects::misc_calc(lua, id, objects::MiscCalcArgs { rep_slot_name, rep_item_raw, add_nodes, use_full_dps, full_dps_only })
+            },
+        )?,
     )?;
     globals.set("__rs_parse_mod", lua.create_function(|lua, line: String| objects::parse_mod(lua, line))?)?;
+    globals.set("__rs_process_stats", lua.create_function(objects::process_stats)?)?;
     globals.set("__rs_gem_group_count", lua.create_function(|_, xml: String| gem_group_count(&xml))?)?;
     globals.set(
         "__rs_taken_hit",
@@ -87,17 +99,12 @@ fn register(lua: &Lua) -> mlua::Result<()> {
 
 /// `__rs_calc(xml, configMods, enemyConfigMods, allocNodes)`: the MAIN and CALCS
 /// environments of the saved build plus the spec-added config mods and the spec's
-/// `{ id, allocMode }` allocated nodes, as handles. CALCS reads gem state that only a MAIN
+/// allocated nodes (see `alloc_nodes`), as handles. CALCS reads gem state that only a MAIN
 /// pass sets, so MAIN runs first, as in the UI.
 fn calc(lua: &Lua, xml: &str, mods: mlua::Table, enemy_mods: mlua::Table, alloc: mlua::Table) -> mlua::Result<(LuaValue, LuaValue)> {
     pob_calc::calcs::wipe_global_cache();
     let build = load(xml, mods, enemy_mods)?;
-    let mut nodes = Vec::new();
-    for pair in alloc.sequence_values::<mlua::Table>() {
-        let pair = pair?;
-        nodes.push((pair.get::<pob_tree::NodeId>(1)?, pair.get::<u8>(2)?));
-    }
-    force_alloc(&build, &nodes);
+    force_alloc(&build, &alloc_nodes(alloc)?);
     let main = pob_calc::calcs::build_output(&build, Mode::Main);
     let calcs = pob_calc::calcs::build_output(&build, Mode::Calcs);
     pob_calc::calcs::wipe_global_cache();
@@ -116,26 +123,63 @@ fn load(xml: &str, mods: mlua::Table, enemy_mods: mlua::Table) -> mlua::Result<s
     Ok(build)
 }
 
+/// A spec-allocated node: `{ id, allocMode }`, plus `dn, type, sd` for a made-up node that
+/// is not in the tree, and at index 6 the chosen multiple choice variant's effect id.
+pub struct AllocNode {
+    pub id: pob_tree::NodeId,
+    pub alloc_mode: u8,
+    pub synthetic: Option<(String, String, Vec<String>)>,
+    pub variant_effect_id: Option<u32>,
+}
+
+fn alloc_nodes(list: mlua::Table) -> mlua::Result<Vec<AllocNode>> {
+    let mut nodes = Vec::new();
+    for entry in list.sequence_values::<mlua::Table>() {
+        let entry = entry?;
+        let synthetic = match entry.get::<Option<String>>(3)? {
+            Some(dn) => Some((dn, entry.get::<String>(4)?, entry.get::<Vec<String>>(5)?)),
+            None => None,
+        };
+        nodes.push(AllocNode { id: entry.get(1)?, alloc_mode: entry.get(2)?, synthetic, variant_effect_id: entry.get(6)? });
+    }
+    Ok(nodes)
+}
+
 /// Specs allocate nodes by setting `node.alloc`, `node.allocMode` and `spec.allocNodes[id]`
 /// directly, without a path to them. Loading the saved build drops such unconnected
 /// nodes (in Lua as in Rust), so the same `(id, allocMode)` state is set on the Rust spec.
-pub fn force_alloc(build: &pob_calc::model::CalcBuild, nodes: &[(pob_tree::NodeId, u8)]) {
+/// Made-up nodes are added to the spec with their stats processed as `tree:ProcessStats`.
+pub fn force_alloc(build: &pob_calc::model::CalcBuild, nodes: &[AllocNode]) {
     let mut spec = build.spec.borrow_mut();
-    for &(id, alloc_mode) in nodes {
-        let Some(node) = spec.nodes.get_mut(&id) else { continue };
+    for alloc in nodes {
+        if let Some((dn, ty, sd)) = &alloc.synthetic {
+            let node_type = pob_tree::NodeType::parse(ty).unwrap_or(pob_tree::NodeType::Normal);
+            let base = pob_tree::TreeNode { id: alloc.id, name: dn.clone(), node_type, ..Default::default() };
+            let mut node = pob_tree::SpecNode::new(std::sync::Arc::new(base));
+            node.content.dn = dn.clone();
+            node.content.sd = std::sync::Arc::new(sd.clone());
+            pob_tree::stats::process_stats(&mut node.content, node_type, &alloc.id.to_string(), spec.ctx.parser.as_ref(), 1);
+            spec.nodes.insert(alloc.id, node);
+        }
+        let Some(node) = spec.nodes.get_mut(&alloc.id) else { continue };
         node.alloc = true;
-        node.alloc_mode = alloc_mode;
-        spec.alloc_nodes.insert(id);
+        node.alloc_mode = alloc.alloc_mode;
+        spec.alloc_nodes.insert(alloc.id);
+        // Loading prunes nodes unconnected to the class start, and their variant choice with them.
+        if let Some(effect_id) = alloc.variant_effect_id {
+            spec.switch_variant_node(alloc.id, effect_id);
+        }
     }
 }
 
 /// `__rs_misc_calculator(xml, configMods, enemyConfigMods)`: `calcs.getMiscCalculator` on
 /// the saved build, as a handle.
-fn misc_calculator(lua: &Lua, xml: &str, mods: mlua::Table, enemy_mods: mlua::Table) -> mlua::Result<LuaValue> {
+fn misc_calculator(lua: &Lua, xml: &str, mods: mlua::Table, enemy_mods: mlua::Table, synthetic: mlua::Table) -> mlua::Result<LuaValue> {
     pob_calc::calcs::wipe_global_cache();
     let build = load(xml, mods, enemy_mods)?;
-    let calculator = pob_calc::calcs::MiscCalculator::new(&build);
-    objects::handle(lua, objects::Obj::Misc(std::rc::Rc::new(calculator)))
+    force_alloc(&build, &alloc_nodes(synthetic)?);
+    let calc = pob_calc::calcs::MiscCalculator::new(&build);
+    objects::handle(lua, objects::Obj::Misc(std::rc::Rc::new(objects::Misc { calc, build })))
 }
 
 /// `GlobalGemAssignments["GemGroupCount"]` of the saved build, from a MAIN pass.

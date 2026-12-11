@@ -73,6 +73,8 @@ pub struct Actor {
     pub item_list: RefCell<BTreeMap<String, ItemRef>>,
     pub weapon_data1: RefCell<TableRef>,
     pub weapon_data2: RefCell<TableRef>,
+    /// `actor.grenadesUseMainHandMartialWeapon`.
+    pub grenades_use_main_hand_martial_weapon: Cell<bool>,
     pub active_skill_list: RefCell<Vec<SkillRef>>,
     pub main_skill: RefCell<Option<SkillRef>>,
     /// `actor.output`; `None` until the calculations create it.
@@ -111,6 +113,7 @@ impl Actor {
             item_list: RefCell::default(),
             weapon_data1: RefCell::new(table_ref(Table::new())),
             weapon_data2: RefCell::new(table_ref(Table::new())),
+            grenades_use_main_hand_martial_weapon: Cell::default(),
             active_skill_list: RefCell::default(),
             main_skill: RefCell::default(),
             output: RefCell::default(),

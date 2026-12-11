@@ -5,6 +5,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use pob_core::common::base_weapon_slot_name;
 use pob_core::Value;
 
 use crate::calc_tools::{effect_is_type, validate_effect_level};
@@ -53,9 +54,9 @@ impl SupportLists {
     }
 }
 
-/// `group.slot:gsub(" Swap", "")`.
+/// `group.slot and baseWeaponSlotName(group.slot)`.
 pub fn group_slot_name(group: &SocketGroup) -> Option<String> {
-    group.slot.as_ref().map(|s| s.replace(" Swap", ""))
+    group.slot.as_deref().map(base_weapon_slot_name)
 }
 
 /// `groupCfgList[slotName or "noSlot"][group]`, created on first use.

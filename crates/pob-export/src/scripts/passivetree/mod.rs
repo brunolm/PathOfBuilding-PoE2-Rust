@@ -16,7 +16,6 @@ use super::asset_sheets::{self as sheets, Meta, Sheet, UiImages};
 use super::lua_error;
 use crate::context::Ctx;
 use crate::dat::{Row, Value};
-use crate::lj_table::LjTable;
 use crate::lua_lit::Lit;
 use crate::paths::slash;
 use crate::statdesc::{StatRange, StatSet};
@@ -89,8 +88,16 @@ const LEGION_ARTS: [&str; 13] = [
     "Art/2DArt/UIImages/InGame/PassiveSkillScreenVaalJewelCircle2",
 ];
 
-/// Attribute nodes offered as choices on every attribute passive (str, dex, int).
-const BASE_ATTRIBUTES: [f64; 3] = [26297.0, 14927.0, 57022.0];
+/// Choices offered on every attribute passive (str, dex, int, then damage, defences and cost
+/// efficiency) with the nodes that unlock them.
+const BASE_ATTRIBUTES: [(f64, &[f64]); 6] = [
+    (26297.0, &[]),
+    (14927.0, &[]),
+    (57022.0, &[]),
+    (46793.0, &[46454.0]),
+    (44242.0, &[46454.0]),
+    (5375.0, &[46454.0]),
+];
 
 pub fn run(ctx: &Ctx) -> Result<()> {
     ctx.load_stat_file("passive_skill_stat_descriptions.csd");
@@ -129,8 +136,8 @@ struct Gen<'a> {
     tree: Tree,
     /// `ascedancyReplacements`: replaced ascendancy name -> replacing one.
     replacements: Vec<(String, String)>,
-    /// `base_attributes`, in `pairs` order; `None` when the node was skipped.
-    attributes: Vec<(f64, Option<Attribute>)>,
+    /// `base_attributes`; `None` when the node was skipped.
+    attributes: Vec<(f64, &'static [f64], Option<Attribute>)>,
     missing_stats: Vec<String>,
     ascendancy_groups: HashMap<String, AscendancyGroups>,
     /// `orbitsConstants`: highest orbit index seen per orbit (1-based).
@@ -315,27 +322,22 @@ impl<'a> Gen<'a> {
 
     fn generate_attributes(&mut self) {
         let ctx = self.ctx;
-        let mut order = LjTable::new();
-        for id in BASE_ATTRIBUTES {
-            order.set(id, Some(()));
-        }
-        let ids: Vec<f64> = order.iter().map(|(k, _)| k).collect();
-        for id in ids {
+        for (id, unlocked_by) in BASE_ATTRIBUTES {
             let Some(base) = ctx.dat("passiveskills").get_row("PassiveSkillNodeId", &Value::Num(id)) else {
                 eprintln!("Base attribute {id} not found");
-                self.attributes.push((id, None));
+                self.attributes.push((id, unlocked_by, None));
                 continue;
             };
             let name = base.str("Name");
             if ignored(&name) {
                 eprintln!("Ignoring base attribute {name}");
-                self.attributes.push((id, None));
+                self.attributes.push((id, unlocked_by, None));
                 continue;
             }
             let icon = base.str("Icon");
             let (stats, _) = self.describe(base);
             self.add("skills", Some(&icon), "normalActive", Meta::default());
-            self.attributes.push((id, Some(Attribute { name, icon, stats })));
+            self.attributes.push((id, unlocked_by, Some(Attribute { name, icon, stats })));
         }
     }
 
@@ -352,12 +354,14 @@ impl<'a> Gen<'a> {
     }
 
     fn attribute_options(&self) -> Lit {
-        arr(self.attributes.iter().map(|(id, a)| {
+        arr(self.attributes.iter().map(|(id, unlocked_by, a)| {
+            let unlocked_by = if unlocked_by.is_empty() { Lit::Nil } else { arr(unlocked_by.iter().map(|&n| Lit::Num(n))) };
             obj([
                 ("id", Lit::Num(*id)),
                 ("name", a.as_ref().map_or(Lit::Nil, |a| s(&a.name))),
                 ("icon", a.as_ref().map_or(Lit::Nil, |a| s(&a.icon))),
                 ("stats", a.as_ref().map_or(Lit::Nil, |a| arr(a.stats.iter().map(s)))),
+                ("unlockedBy", unlocked_by),
             ])
         }))
     }
@@ -377,7 +381,9 @@ impl<'a> Gen<'a> {
         }
         tree::set_orbit_constants(&mut self.tree, &self.orbit_max);
         let start_ids: Vec<i64> = psg.passives.iter().map(|&id| id as i64).collect();
-        tree::position_ascendancies(ctx, &mut self.tree, &start_ids, &self.ascendancy_groups);
+        tree::position_ascendancies(&mut self.tree, &start_ids, &self.ascendancy_groups, |internal_id| {
+            ctx.dat("ascendancy").get_row_str("Id", internal_id).expect("ascendancy row").num("distanceTree")
+        });
         tree::fix_replacements(&mut self.tree, &self.replacements, false);
 
         let dds_list = lines::dds_list(lines);

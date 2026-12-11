@@ -2118,6 +2118,11 @@ Rust counterpart: `crates/pob-tree/src/spec/` (`mod.rs`, `alloc.rs`, `class.rs`,
 | `PassiveSpecClass:NodeAdditionOrReplacementFromString` | ported | `crates/pob-tree/src/spec/overrides.rs` `node_addition_or_replacement_from_string`; `crates/pob-tree/src/stats.rs` `add_or_replace_from_string` |
 | `PassiveSpecClass:NodeInKeystoneRadius` | ported | `crates/pob-tree/src/spec/jewels.rs` `node_in_keystone_radius` |
 | `PassiveSpecClass:SwitchAttributeNode` | ported | `crates/pob-tree/src/spec/overrides.rs` `switch_attribute_node` |
+| `PassiveSpecClass:GetAttributeIndexForNodeId` | ported | `crates/pob-tree/src/spec/overrides.rs` `get_attribute_index_for_node_id` |
+| `PassiveSpecClass:GetUnlockedAttributeListForNodeId` | ported | `crates/pob-tree/src/spec/overrides.rs` `get_unlocked_attribute_list_for_node_id` |
+| `PassiveSpecClass:IsUnlockedAttributeForNodeId` | ported | `crates/pob-tree/src/spec/overrides.rs` `is_unlocked_attribute_for_node_id` |
+| `PassiveSpecClass:GetNextAttributeIndexForNodeId` | ported | `crates/pob-tree/src/spec/overrides.rs` `get_next_attribute_index_for_node_id` |
+| `PassiveSpecClass:SwitchVariantNode` | ported | `crates/pob-tree/src/spec/overrides.rs` `switch_variant_node` |
 
 ### src/Modules/ConfigOptions.lua
 
@@ -3512,6 +3517,7 @@ Rust counterpart: `crates/pob-app/src/tabs/tree/` (`mod.rs` `TreeTab`, `popups.r
 | `decodeTreeLink` (local) | ported | `crates/pob-app/src/tabs/tree/import_link.rs` `decode_official` |
 | `validateTreeVersion` (local) | ported | `crates/pob-app/src/tabs/tree/import_link.rs` `validate_tree_version` |
 | `TreeTab:OpenExportPopup` | not ported | the "Shrink with PoEURL" button needs poeurl.com, which no longer answers (DNS resolves, HTTP and HTTPS connections time out); link display and Copy are ported in `crates/pob-app/src/tabs/tree/popups.rs` `export` |
+| `TreeTab:ModifyVariantPopup` | ported | `crates/pob-app/src/tabs/tree/popups.rs` `variant` (dropdown of `variant_labels`, option tooltips `variant_tip_lines`, preselected `selected_variant`; Allocate is `choose_variant`) |
 | `TreeTab:ModifyAttributePopup` | ported | `crates/pob-app/src/tabs/tree/popups.rs` `attribute` (attribute dropdown, Allocate/Cancel, Enter/Escape; allocates with the `allocMode` of the click) and `attribute_hotkey_hint` (`controls.hotkeyTooltip`) |
 | `TreeTab:SaveMasteryPopup` | not ported | only called from PassiveMasteryControl, which only OpenMasteryPopup creates; PoE2 trees have no masteries |
 | `TreeTab:OpenMasteryPopup` | not ported | never called in `src/`; no PoE2 tree.json has `masteryEffects` |
@@ -3564,7 +3570,7 @@ Rust counterpart: `crates/pob-app/src/tabs/tree/view.rs` (`TreeView`: input, hov
 | `PassiveTreeView:GetCompareNodeColor` | ported | `crates/pob-app/src/tabs/tree/overlay.rs` `compare_node_color` |
 | `PassiveTreeView:Draw` | ported | `crates/pob-app/src/tabs/tree/view.rs` `TreeView::show` + `crates/pob-app/src/tabs/tree/paint.rs` `paint` / `paint_tree` |
 | `treeToScreen` / `screenToTree` (locals in Draw) | ported | `crates/pob-app/src/tabs/tree/view.rs` `Transform::to_screen` / `to_tree` |
-| `processAttributeHotkeys` (local in Draw) | ported | `crates/pob-app/src/tabs/tree/view.rs` `attribute_hotkey` + `left_click` / `right_click` |
+| `processAttributeHotkeys` (local in Draw) | ported | `crates/pob-app/src/tabs/tree/view.rs` `attribute_hotkey` + `process_attribute_hotkey`, called from `left_click` / `right_click` |
 | `shouldBlockGlobalNodeAllocation` (local in Draw) | ported | `crates/pob-app/src/tabs/tree/view.rs` `blocks_global_alloc` |
 | `shouldBlockGlobalNodeDeallocation` (local in Draw) | ported | `crates/pob-app/src/tabs/tree/view.rs` `blocks_global_dealloc` |
 | `allocateClickedAscendancy` (local in Draw) | ported | `crates/pob-app/src/tabs/tree/view.rs` `change_class_and_ascendancy` |

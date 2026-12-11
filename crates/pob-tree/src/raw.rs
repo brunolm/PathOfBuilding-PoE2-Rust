@@ -108,6 +108,7 @@ pub(crate) struct RawNode {
     pub is_ascendancy_start: bool,
     pub is_multiple_choice: bool,
     pub is_multiple_choice_option: bool,
+    pub is_multiple_choice_variant: bool,
     pub is_attribute: bool,
     pub is_switchable: bool,
     pub is_free_allocate: bool,
@@ -151,7 +152,7 @@ pub(crate) struct RawMasteryEffect {
     pub stats: Vec<String>,
 }
 
-/// An entry of a switchable node's `options` map or an attribute node's `options` list.
+/// An entry of a switchable node's `options` map or an attribute or variant node's `options` list.
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub(crate) struct RawOption {
@@ -160,6 +161,8 @@ pub(crate) struct RawOption {
     pub icon: Option<String>,
     pub stats: Option<Vec<String>>,
     pub ascendancy_name: Option<String>,
+    pub effect_id: Option<u32>,
+    pub unlocked_by: Vec<u32>,
 }
 
 #[derive(Deserialize)]

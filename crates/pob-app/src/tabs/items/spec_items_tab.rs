@@ -54,7 +54,7 @@ build.skillsTab:PasteSocketGroup("Spark 20/0  1")
 local group = build.skillsTab.displayGroup
 build.mainSocketGroup = isValueInArray(build.skillsTab.socketGroupList, group)
 group.set1, group.set2 = __case[1], __case[2]
-items.activeItemSet.useSecondWeaponSet = __case[3]
+items.activeItemSet.weaponSet = __case[3] and 2 or 1
 build.buildFlag = true
 runCallback("OnFrame")
 return build:SaveDB("x")
@@ -334,6 +334,27 @@ fn item_set_service_delete_item_set_adds_an_undo_state_when_deleting() {
     h.apply(vec![Action::NewSet("Undo Delete Test".into())]);
     h.apply(vec![Action::DeleteSet(2)]);
     assert_eq!(h.tab.undo.len(), before + 2);
+}
+
+#[test]
+fn item_state_management_preserves_weapon_set_flags_when_switching_between_item_sets() {
+    let mut h = Harness::new();
+    h.apply(vec![Action::NewSet("First Set".into()), Action::NewSet("Set with Weapon Swap".into())]);
+    h.apply(vec![Action::SelectWeaponSet(2)]);
+    let weapon_set = |h: &Harness| h.items().active_item_set().map(|s| s.weapon_set);
+    h.apply(vec![Action::SetActiveSet(2)]);
+    assert_eq!(weapon_set(&h), Some(1));
+    h.apply(vec![Action::SetActiveSet(3)]);
+    assert_eq!(weapon_set(&h), Some(2));
+}
+
+#[test]
+fn item_state_management_loads_the_legacy_use_second_weapon_set_flag() {
+    let mut h = Harness::new();
+    h.apply(vec![Action::SelectWeaponSet(1)]);
+    let xml = pob_lua_pattern::replace(&h.build.doc.save(), " weaponSet=\"%d\"", " useSecondWeaponSet=\"true\"");
+    let h = Harness::from_doc(BuildDocument::load(&xml).expect("build loads"));
+    assert_eq!(h.items().active_item_set().map(|s| s.weapon_set), Some(2));
 }
 
 #[test]

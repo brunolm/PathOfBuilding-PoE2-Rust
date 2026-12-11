@@ -210,17 +210,15 @@ fn node_list(character: &Json, passives: &Json) -> NodeListImport {
     }
 }
 
-/// `skill_overrides`: attribute passives set to Strength, Dexterity or Intelligence.
+/// `skill_overrides`: the option each attribute passive was set to, by name.
 fn apply_attribute_choices(spec: &mut pob_tree::PassiveSpec, passives: &Json) {
     let Some(overrides) = passives.get("skill_overrides").and_then(Json::as_object) else { return };
     for (id, info) in overrides {
-        let attribute = match info.str("name") {
-            Some("Strength") => 1,
-            Some("Dexterity") => 2,
-            Some("Intelligence") => 3,
-            _ => continue,
-        };
         let Ok(id) = id.parse::<NodeId>() else { continue };
+        let attribute = spec.get_attribute_index_for_node_id(id, info.str("name").unwrap_or_default());
+        if attribute == 0 {
+            continue;
+        }
         spec.switch_attribute_node(id, attribute);
         if let Some(content) = spec.hash_overrides.get(&id).cloned()
             && spec.nodes.contains_key(&id)

@@ -107,7 +107,7 @@ pub fn main_skill_label(skill: &ActiveSkill) -> String {
 
 /// `controls.mainSkillLabel`: the main socket group's weapon set.
 pub fn main_skill_heading(build: &BuildState) -> String {
-    format!("Main Skill: {}", group_weapon_set_label(build.calc.socket_group(build.main_socket_group()).as_ref()))
+    format!("Main Skill: {}", group_weapon_set_label(build.calc.socket_group(build.main_socket_group()).as_ref(), build.weapon_set_count()))
 }
 
 /// `displaySkillList[mainActiveSkill]` of the main socket group.

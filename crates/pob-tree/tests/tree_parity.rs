@@ -36,7 +36,10 @@ for id, n in pairs(build.spec.tree.nodes) do
     if n.options then
         options = {}
         for k, o in pairs(n.options) do
-            options[#options + 1] = { key = tostring(k), id = o.id, dn = o.dn, sd = o.sd, modKey = o.modKey, mods = fmtMods(o.modList) }
+            options[#options + 1] = {
+                key = tostring(k), id = o.id, dn = o.dn, sd = o.sd, modKey = o.modKey, mods = fmtMods(o.modList),
+                effectId = o.effectId or false, unlockedBy = o.unlockedBy and table.concat(o.unlockedBy, ",") or "",
+            }
         end
     end
     local lines = {}
@@ -183,7 +186,9 @@ fn compare_node(node: &TreeNode, want: &Json, failures: &mut Vec<String>) {
     let got_options: BTreeMap<String, &pob_tree::NodeOption> = match &node.options {
         pob_tree::NodeOptions::None => BTreeMap::new(),
         pob_tree::NodeOptions::Switch(m) => m.iter().map(|(k, v)| (k.clone(), v)).collect(),
-        pob_tree::NodeOptions::Attribute(l) => l.iter().enumerate().map(|(i, v)| ((i + 1).to_string(), v)).collect(),
+        pob_tree::NodeOptions::Attribute(l) | pob_tree::NodeOptions::Variant(l) => {
+            l.iter().enumerate().map(|(i, v)| ((i + 1).to_string(), v)).collect()
+        }
     };
     check("options", want_options.keys().eq(got_options.keys()), format!("{:?} vs {:?}", want_options.keys(), got_options.keys()));
     for (key, want) in &want_options {
@@ -193,6 +198,10 @@ fn compare_node(node: &TreeNode, want: &Json, failures: &mut Vec<String>) {
         check("option.sd", strings(&want["sd"]) == *got.content.sd, key.to_string());
         check("option.modKey", want["modKey"] == got.content.mod_key.as_str(), format!("{key}: {} vs {}", want["modKey"], got.content.mod_key));
         check("option.mods", strings(&want["mods"]) == sorted_mods(&got.content.mod_list), key.to_string());
+        let effect_id = got.effect_id.map_or(Json::Bool(false), Json::from);
+        check("option.effectId", want["effectId"] == effect_id, format!("{key}: {} vs {effect_id}", want["effectId"]));
+        let unlocked_by = got.unlocked_by.iter().map(u32::to_string).collect::<Vec<_>>().join(",");
+        check("option.unlockedBy", want["unlockedBy"] == unlocked_by.as_str(), format!("{key}: {} vs {unlocked_by}", want["unlockedBy"]));
     }
 }
 

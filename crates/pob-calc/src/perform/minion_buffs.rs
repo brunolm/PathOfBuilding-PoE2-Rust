@@ -4,10 +4,11 @@
 use pob_core::{ModType, SkillType};
 
 use super::actor::{determine_curse_priority, merge_buff, set_spectre_source};
-use super::skill_buffs::{set_skill_mark, stack_count, totem_aura_mods};
+use super::skill_buffs::{can_receive_remnant_buffs, set_skill_mark, stack_count, totem_aura_mods};
 use super::party::AllyBuff;
 use super::{Ctx, Curse, compact, scaled, src_mod, summed_extra_mods, to_refs};
 use crate::calc_tools::mod_mult;
+use crate::mod_store::ModRef;
 use crate::model::{ActorRef, Buff, ExportedBuff, SkillRef};
 
 /// The buff list of every skill used by the minion `skill` summons.
@@ -243,8 +244,10 @@ fn minion_debuff(ctx: &mut Ctx, skill: &SkillRef, minion_skill: &SkillRef, buff:
 pub(super) fn ally_buffs(ctx: &mut Ctx) {
     let mod_db = ctx.mod_db.clone();
     let minion = ctx.minion().filter(|m| !m.mod_db().flag(None, &["HiddenMonster"]));
+    let remnant_minion = ctx.minion().filter(can_receive_remnant_buffs);
     let party = ctx.party.clone();
     for (name, buff) in party.other_effects.iter().flatten() {
+        let minion = if is_remnant_buff(&buff.mod_list) { &remnant_minion } else { &minion };
         mod_db.set_condition(format!("AffectedBy{}", compact(name)), true);
         let mult = |db: &crate::mod_store::StoreRef| {
             let inc = db.sum(ModType::Inc, None, &["BuffEffectOnSelf", "AuraEffectOnSelf"]);
@@ -252,7 +255,7 @@ pub(super) fn ally_buffs(ctx: &mut Ctx) {
             (buff.effect_mult.unwrap_or(f64::NAN) + inc) / 100.0 * more
         };
         merge_buff(&scaled(&buff.mod_list, mult(&mod_db)), &mut ctx.buffs, name);
-        if let Some(minion) = &minion {
+        if let Some(minion) = minion {
             minion.mod_db().set_condition(format!("AffectedBy{}", compact(name)), true);
             merge_buff(&scaled(&buff.mod_list, mult(&minion.mod_db())), &mut ctx.minion_buffs, name);
         }
@@ -323,4 +326,9 @@ pub(super) fn ally_buffs(ctx: &mut Ctx) {
         mod_db.set_condition(affected_by, true);
         merge_buff(&scaled(&link.mod_list, link.effect_mult.unwrap_or(100.0) / 100.0), &mut ctx.buffs, name);
     }
+}
+
+/// `isRemnantBuff`: a buff whose mods come from a remnant.
+fn is_remnant_buff(mod_list: &[ModRef]) -> bool {
+    mod_list.iter().any(|m| m.tags.iter().any(|t| t.flag("remnant")))
 }

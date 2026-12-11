@@ -1,7 +1,7 @@
 //! Which weapon sets each socket group works in (`CacheSocketGroupWeaponSetValidity`,
 //! `ReconcileSocketGroupWeaponSets`, `IsSocketGroupWeaponSetValid`): after a calculation,
-//! groups whose skill is disabled in one set are moved to the other, and skills that
-//! reserve Spirit in every set are forced into both.
+//! groups whose skill is disabled in a set are moved out of it, and skills that reserve
+//! Spirit in every set are forced into all of them.
 
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -15,7 +15,7 @@ use crate::guarded;
 
 type GroupKey = *const std::cell::RefCell<SocketGroup>;
 
-/// The groups to validate in both sets before reconciling (`validateSocketGroup`).
+/// The groups to validate in every set before reconciling (`validateSocketGroup`).
 #[derive(Clone, Default)]
 pub enum Validate {
     #[default]
@@ -34,11 +34,11 @@ impl Validate {
     }
 }
 
-/// `weaponSetValidityCache`: per group, whether its selected skill works in set 1 and 2.
+/// `weaponSetValidityCache`: per group, whether its selected skill works in sets 1 to 3.
 #[derive(Default)]
 pub struct WeaponSetValidity {
     revision: Option<u64>,
-    cache: HashMap<GroupKey, [Option<bool>; 2]>,
+    cache: HashMap<GroupKey, [Option<bool>; 3]>,
 }
 
 impl WeaponSetValidity {
@@ -61,6 +61,7 @@ impl WeaponSetValidity {
     /// `revision`. True when a group's sets changed.
     pub fn reconcile(&mut self, calc: &Rc<CalcBuild>, env: &Env, revision: u64, validate: &Validate) -> bool {
         self.cache_env(calc, Some(env), revision);
+        let count = weapon_set_count(calc, env);
         let mut changed = false;
         for group_ref in calc.socket_groups() {
             let (enabled, locked, forced_both) = {
@@ -72,21 +73,22 @@ impl WeaponSetValidity {
             }
             if forced_both {
                 let mut group = group_ref.borrow_mut();
-                changed |= !group.set1 || !group.set2;
-                group.set1 = true;
-                group.set2 = true;
+                for enabled in group_sets_mut(&mut group).into_iter().take(usize::from(count)) {
+                    changed |= !*enabled;
+                    *enabled = true;
+                }
                 continue;
             }
             let key = Rc::as_ptr(&group_ref);
-            let current = env.weapon_set.get();
-            if validate.covers(&group_ref) {
-                self.is_valid(calc, env, revision, &group_ref, 1);
-                self.is_valid(calc, env, revision, &group_ref, 2);
-            } else if self.cache.get(&key).is_some_and(|v| v[usize::from(current) - 1] == Some(false)) {
-                self.is_valid(calc, env, revision, &group_ref, if current == 1 { 2 } else { 1 });
+            let current = usize::from(env.weapon_set.get());
+            let invalid_in_current = self.cache.get(&key).is_some_and(|v| current.checked_sub(1).and_then(|i| v.get(i)) == Some(&Some(false)));
+            if validate.covers(&group_ref) || invalid_in_current {
+                for set in 1..=count {
+                    self.is_valid(calc, env, revision, &group_ref, set);
+                }
             }
-            if let Some([Some(set1), Some(set2)]) = self.cache.get(&key).copied() {
-                changed |= apply_validity(&mut group_ref.borrow_mut(), set1, set2);
+            if let Some(validity) = self.cache.get(&key).copied().and_then(|v| known_validity(&v, count)) {
+                changed |= apply_validity(&mut group_ref.borrow_mut(), &validity);
             }
         }
         changed
@@ -94,7 +96,7 @@ impl WeaponSetValidity {
 
     /// Whether the group (and so the display group of the Skills tab) still needs its sets
     /// validated for this calculation.
-    pub fn needs_reconcile(&self, calc: &CalcBuild, group: &GroupRef, revision: u64) -> bool {
+    pub fn needs_reconcile(&self, calc: &CalcBuild, env: &Env, group: &GroupRef, revision: u64) -> bool {
         if self.revision != Some(revision) {
             return true;
         }
@@ -102,11 +104,12 @@ impl WeaponSetValidity {
         if !g.enabled || is_locked(calc, &g) || g.forced_both {
             return false;
         }
-        !matches!(self.cache.get(&Rc::as_ptr(group)), Some([Some(_), Some(_)]))
+        let count = weapon_set_count(calc, env);
+        !self.cache.get(&Rc::as_ptr(group)).is_some_and(|v| known_validity(v, count).is_some())
     }
 
-    /// The cached validity of the group in sets 1 and 2.
-    pub fn cached(&self, group: &GroupRef) -> [Option<bool>; 2] {
+    /// The cached validity of the group in sets 1 to 3.
+    pub fn cached(&self, group: &GroupRef) -> [Option<bool>; 3] {
         self.cache.get(&Rc::as_ptr(group)).copied().unwrap_or_default()
     }
 
@@ -156,7 +159,7 @@ impl WeaponSetValidity {
             let effect = &skill.active_effect;
             let stat_set = if calcs && effect.stat_set_calcs.borrow().is_some() { effect.stat_set_for(true) } else { effect.stat_set_for(false) };
             let disabled = stat_set.as_ref().is_some_and(|s| s.skill_flags.borrow().has("disable"));
-            let set = usize::from(env.weapon_set.get()).clamp(1, 2) - 1;
+            let set = usize::from(env.weapon_set.get()).clamp(1, 3) - 1;
             self.cache.entry(key).or_default()[set] = Some(!disabled);
         }
     }
@@ -192,19 +195,33 @@ pub fn is_locked(calc: &CalcBuild, group: &SocketGroup) -> bool {
         && group.slot.as_deref().and_then(|s| calc.items_tab.slot(s)).is_some_and(|s| s.weapon_set.is_some())
 }
 
-/// `ApplySocketGroupWeaponSetValidity`: a group valid in only one set moves there; one
-/// valid in neither, or enabled in neither, goes in both.
-pub fn apply_validity(group: &mut SocketGroup, set1_valid: bool, set2_valid: bool) -> bool {
-    let (set1, set2) = if set1_valid != set2_valid {
-        (set1_valid, set2_valid)
-    } else if !set1_valid || (!group.set1 && !group.set2) {
-        (true, true)
-    } else {
-        return false;
-    };
-    let changed = group.set1 != set1 || group.set2 != set2;
-    group.set1 = set1;
-    group.set2 = set2;
+/// `itemsTab:GetWeaponSetCount()`: the sets the main calculation makes available.
+pub fn weapon_set_count(calc: &CalcBuild, env: &Env) -> u8 {
+    calc.items_tab.weapon_set_count(Some(&env.mod_db))
+}
+
+/// `HasWeaponSetValidity`: the validity of every available set, once all are known.
+fn known_validity(validity: &[Option<bool>; 3], count: u8) -> Option<Vec<bool>> {
+    validity.iter().take(usize::from(count)).copied().collect()
+}
+
+fn group_sets_mut(group: &mut SocketGroup) -> [&mut bool; 3] {
+    [&mut group.set1, &mut group.set2, &mut group.set3]
+}
+
+/// `ApplySocketGroupWeaponSetValidity`: disables the sets the group cannot be used in.
+/// Valid sets keep their state, unless that would leave none enabled; a group valid in
+/// none goes in all of them. `validity` covers the available sets.
+pub fn apply_validity(group: &mut SocketGroup, validity: &[bool]) -> bool {
+    let sets = group_sets_mut(group);
+    let any_valid = validity.contains(&true);
+    let any_valid_enabled = validity.iter().zip(&sets).any(|(valid, enabled)| *valid && **enabled);
+    let mut changed = false;
+    for (valid, enabled) in validity.iter().zip(sets) {
+        let state = !any_valid || (*valid && (*enabled || !any_valid_enabled));
+        changed |= *enabled != state;
+        *enabled = state;
+    }
     changed
 }
 
@@ -212,20 +229,34 @@ pub fn apply_validity(group: &mut SocketGroup, set1_valid: bool, set2_valid: boo
 mod tests {
     use super::*;
 
-    fn group(set1: bool, set2: bool) -> SocketGroup {
-        SocketGroup { set1, set2, enabled: true, ..Default::default() }
+    fn group(set1: bool, set2: bool, set3: bool) -> SocketGroup {
+        SocketGroup { set1, set2, set3, enabled: true, ..Default::default() }
+    }
+
+    fn sets(g: &SocketGroup) -> [bool; 3] {
+        [g.set1, g.set2, g.set3]
     }
 
     #[test]
     fn validity_moves_groups_between_sets() {
-        let mut g = group(true, true);
-        assert!(apply_validity(&mut g, false, true));
-        assert_eq!((g.set1, g.set2), (false, true));
-        assert!(!apply_validity(&mut g, true, true), "valid in both keeps the choice");
-        assert!(apply_validity(&mut g, false, false));
-        assert_eq!((g.set1, g.set2), (true, true), "valid in neither goes in both");
-        let mut none = group(false, false);
-        assert!(apply_validity(&mut none, true, true));
-        assert_eq!((none.set1, none.set2), (true, true));
+        let mut g = group(true, true, true);
+        assert!(apply_validity(&mut g, &[false, true]));
+        assert_eq!(sets(&g), [false, true, true], "set 3 is untouched while unavailable");
+        assert!(!apply_validity(&mut g, &[true, true]), "valid in both keeps the choice");
+        assert!(apply_validity(&mut g, &[false, false]));
+        assert_eq!(sets(&g), [true, true, true], "valid in neither goes in both");
+        let mut none = group(false, false, false);
+        assert!(apply_validity(&mut none, &[true, true]));
+        assert_eq!(sets(&none)[..2], [true, true]);
+    }
+
+    #[test]
+    fn validity_with_three_sets() {
+        let mut g = group(true, true, true);
+        assert!(apply_validity(&mut g, &[false, false, true]));
+        assert_eq!(sets(&g), [false, false, true]);
+        let mut g = group(true, false, false);
+        assert!(apply_validity(&mut g, &[false, true, true]));
+        assert_eq!(sets(&g), [false, true, true], "an enabled valid set is kept, else every valid set");
     }
 }

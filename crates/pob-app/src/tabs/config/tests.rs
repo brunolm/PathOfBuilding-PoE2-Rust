@@ -244,7 +244,11 @@ fn mod_browser_lists_the_lua_modifiers() {
     let build = BuildState::new_build(None, 0.0).expect("new build");
     let tree = build.spec().tree.clone();
     let mut browser = ModBrowser::new(0, &tree);
-    let mut got: Vec<String> = browser.tree_templates().into_iter().map(String::from).collect();
+    // The shipped Data/ModCache.lua predates ModParser's empty entries for these lines and Lua
+    // reads the cache first, so the Lua browser leaves them out.
+    let stale_cache = ["attribute passive skills can instead grant #% increased damage", "attribute passive skills can instead grant #% increased cost efficiency"];
+    let mut got: Vec<String> =
+        browser.tree_templates().into_iter().filter(|t| !stale_cache.contains(t)).map(String::from).collect();
     want.sort();
     got.sort();
     assert!(got.len() > 100, "the browser lists {} tree modifiers", got.len());

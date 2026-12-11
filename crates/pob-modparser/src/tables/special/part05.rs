@@ -2191,6 +2191,7 @@ pub(crate) fn fill(l: &mut PatternList) {
             ),
         ],
     );
+    l.set("you can use grenade skills with any main hand martial weapon", list![fl!("GrenadesUseMainHandMartialWeapon")]);
     l.set("grenades have (%d+)%% chance to activate a second time", Entry::func(|a| {
         let num = arg(a, 0);
         list![md!("GrenadeActivateTwice", "BASE", num, tbl! { type = "SkillType", skillType = st(SkillType::Grenade) })]

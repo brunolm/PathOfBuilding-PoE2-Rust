@@ -110,6 +110,7 @@ impl DocLink {
             slot: g.slot.clone(),
             set1: g.set1,
             set2: g.set2,
+            set3: g.set3,
             main_active_skill: g.main_active_skill,
             main_active_skill_calcs: g.main_active_skill_calcs,
             gem_list: g.gem_list.iter().map(|gem| self.doc_gem(gem)).collect(),

@@ -772,6 +772,12 @@ pub(crate) fn fill(l: &mut PatternList) {
         "^skills that have dealt a critical hit in the past 8 seconds deal ",
         tbl! { tag = tbl! { type = "Condition", var = "CritInPast8Sec" } },
     );
+    l.set("^skills used while readied [hd][ae][va][el] ", tbl! { tag = tbl! { type = "Condition", var = "Readied" } });
+    l.set("^skills used while readied gain ", tbl! { tag = tbl! { type = "Condition", var = "Readied" } });
+    l.set(
+        "^opening blows [hd][ae][va][el] ",
+        tbl! { keywordFlags = KeywordFlag::Hit, tag = tbl! { type = "Condition", var = "OpeningBlow" } },
+    );
     l.set(
         "^blink arrow and mirror arrow have ",
         tbl! {

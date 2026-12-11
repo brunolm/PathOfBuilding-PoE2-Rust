@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use pob_build::sections::{TreeSection, TreeSpec};
+use pob_core::common::weapon_set_slot_name;
 use pob_items::{Item, ItemContext};
 
 use super::model::{EnvFlags, Model, SlotView, set_selection, set_set_slot};
@@ -17,7 +18,8 @@ pub enum Action {
     SetSlotActive { slot: String, active: bool },
     SetSlotNote { slot: String, note: Option<String> },
     SetRune { slot: String, rune: String },
-    UseSecondWeaponSet(bool),
+    /// Selects the active item set's weapon set (1 to 3).
+    SelectWeaponSet(u8),
     SetActiveSet(u32),
     NewSet(String),
     CopySet(u32, String),
@@ -72,13 +74,13 @@ pub fn apply(edit: &mut Edit, action: Action) -> bool {
         Action::SetSlotActive { slot, active } => sets::set_flask_active(&mut edit.build.doc.items, &slot, active),
         Action::SetSlotNote { slot, note } => sets::set_slot_note(&mut edit.build.doc.items, &slot, note),
         Action::SetRune { slot, rune } => sets::set_rune(&mut edit.build.doc.items, &slot, &rune),
-        Action::UseSecondWeaponSet(second) => {
+        Action::SelectWeaponSet(weapon_set) => {
             let doc = &mut edit.build.doc.items;
             let Some(set) = doc.item_sets.get_mut(&doc.active_item_set_id) else { return false };
-            if set.use_second_weapon_set == second {
+            if set.weapon_set == weapon_set {
                 return false;
             }
-            set.use_second_weapon_set = second;
+            set.weapon_set = weapon_set;
         }
         Action::SetActiveSet(id) => sets::set_active(&mut edit.build.doc.items, id),
         Action::NewSet(title) => {
@@ -182,15 +184,15 @@ fn add_shared_set(edit: &mut Edit, title: &str, slots: Vec<(String, String)>, in
     }
 }
 
-/// The primary slot of an item in a set, redirected to the weapon swap set and to the
+/// The primary slot of an item in a set, redirected to the set's weapon set and to the
 /// second slot (`gsub("1", "2")`) when asked and valid.
 fn target_slot(edit: &Edit, item: &Item, set_id: u32, second: bool) -> Option<String> {
     item.base?;
     let mut slot = item.get_primary_slot();
     let view = edit.views.iter().find(|v| v.def.name == slot)?;
     let set = edit.build.doc.items.item_sets.get(&set_id)?;
-    if view.def.weapon_set == Some(1) && set.use_second_weapon_set {
-        slot = format!("{slot} Swap");
+    if view.def.weapon_set.is_some() {
+        slot = weapon_set_slot_name(&slot, set.weapon_set);
     }
     if second {
         let alt = slot.replace('1', "2");
@@ -278,4 +280,6 @@ fn unallocate_sockets(spec: &mut TreeSpec, sockets: &[String]) {
     spec.nodes.iter_mut().for_each(keep);
     spec.weapon_sets.iter_mut().for_each(|(_, list)| keep(list));
     spec.attribute_override.iter_mut().flatten().for_each(keep);
+    spec.other_attribute_overrides.retain(|(id, _)| !removed.contains(id));
+    spec.variant_overrides.retain(|(id, _)| !removed.contains(id));
 }

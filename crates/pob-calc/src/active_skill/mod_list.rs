@@ -222,7 +222,12 @@ fn set_weapon_flags(skill: &ActiveSkill, flags: &mut SkillFlags, gem_tags: Optio
     let actor = skill.actor();
     let granted = skill.granted_effect();
     let summoned = skill.summon_skill.is_some();
-    let mut weapon_types: Vec<&BTreeSet<String>> = granted.weapon_types.iter().collect();
+    let use_main_hand_martial_weapon = actor.grenades_use_main_hand_martial_weapon.get()
+        && skill.has_type(SkillType::Grenade)
+        && skill.has_type(SkillType::Attack)
+        && !summoned;
+    let mut weapon_types: Vec<&BTreeSet<String>> =
+        if use_main_hand_martial_weapon { Vec::new() } else { granted.weapon_types.iter().collect() };
     for support in skill.effect_list.borrow().iter() {
         if support.granted_effect.support {
             if let Some(types) = &support.granted_effect.weapon_types {
@@ -238,7 +243,8 @@ fn set_weapon_flags(skill: &ActiveSkill, flags: &mut SkillFlags, gem_tags: Optio
         weapon1_info = none;
     }
     let attack = flags.has("attack") || flags.has("dotFromAttack");
-    if let Some(weapon1_flags) = weapon1_flags {
+    let missing_martial_weapon = use_main_hand_martial_weapon && !actor.item("Weapon 1").is_some_and(|i| i.base.is_some_and(|b| b.weapon.is_some()));
+    if let Some(weapon1_flags) = weapon1_flags.filter(|_| !missing_martial_weapon) {
         if attack {
             skill.weapon1_flags.set(if flags.has("unarmed") { ModFlag::Unarmed } else { weapon1_flags });
             flags.insert("weapon1Attack");
@@ -249,11 +255,13 @@ fn set_weapon_flags(skill: &ActiveSkill, flags: &mut SkillFlags, gem_tags: Optio
                 flags.remove("melee");
             }
         }
-    } else if (skill.has_type(SkillType::DualWieldOnly) || flags.has("forceMainHand") || weapon1_info.is_some()) && !summoned {
+    } else if (missing_martial_weapon || skill.has_type(SkillType::DualWieldOnly) || flags.has("forceMainHand") || weapon1_info.is_some())
+        && !summoned
+    {
         flags.insert("disable");
         *skill.disable_reason.borrow_mut() = Some("Main Hand weapon is not usable with this skill".into());
     }
-    if !flags.has("forceMainHand") {
+    if !use_main_hand_martial_weapon && !flags.has("forceMainHand") {
         let wd2 = actor.weapon_data2();
         let (weapon2_flags, weapon2_info) = get_weapon_flags(&wd2.borrow(), &weapon_types, gem_tags);
         if let Some(weapon2_flags) = weapon2_flags {

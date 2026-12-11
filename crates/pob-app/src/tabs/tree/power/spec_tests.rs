@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::time::Duration;
 
+use pob_calc::calcs::MiscCalculator;
 use pob_calc::model::Override;
 use pob_core::Table;
 use pob_tree::{NodeId, NodeType, PassiveSpec};
@@ -122,4 +123,19 @@ fn calculates_multi_node_paths_for_report_rows_and_keeps_standalone_heat_map_sco
     assert_eq!(power(visible).path_power, Some(30.0));
     assert_eq!(power(allocated).single_stat, Some(0.0));
     assert_eq!(power(allocated).path_power, Some(-10.0));
+}
+
+#[test]
+fn marks_power_stats_that_only_the_ehp_pass_sets_as_requires_ehp() {
+    let build = BuildState::new_build(None, 0.0).expect("new build");
+    let misc = MiscCalculator::new(&build.calc);
+    let with_ehp = misc.calc_skip_ehp(&Override::default(), Some(false), false);
+    let without_ehp = misc.calc_skip_ehp(&Override::default(), Some(false), true);
+    let (with_ehp, without_ehp) = (with_ehp.borrow(), without_ehp.borrow());
+    for stat in power_stats() {
+        let Some(name) = stat.stat() else { continue };
+        if with_ehp.get(name).is_some() && without_ehp.get(name).is_none() {
+            assert!(stat.requires_ehp, "{name} is only set by the EHP pass");
+        }
+    }
 }

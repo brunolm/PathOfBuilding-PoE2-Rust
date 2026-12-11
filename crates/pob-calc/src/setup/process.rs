@@ -18,19 +18,18 @@ pub fn process_socket_group(build: &CalcBuild, group: &mut SocketGroup) {
     let locked_set = locked
         .then(|| group.slot.as_deref().and_then(|slot| build.items_tab.slot(slot)).and_then(|slot| slot.weapon_set))
         .flatten();
-    match locked_set {
-        Some(set) => {
-            group.set1 = set != 2;
-            group.set2 = set != 1;
-        }
-        None => {
-            group.set1 = group.forced_both || group.set1;
-            group.set2 = group.forced_both || group.set2;
-        }
+    let forced_both = group.forced_both;
+    let sets = [&mut group.set1, &mut group.set2, &mut group.set3];
+    let mut any_enabled = false;
+    for (set, enabled) in (1..=3).zip(sets) {
+        *enabled = match locked_set {
+            Some(locked) => locked == set,
+            None => forced_both || *enabled,
+        };
+        any_enabled |= *enabled;
     }
-    if !group.set1 && !group.set2 {
-        group.set1 = true;
-        group.set2 = true;
+    if !any_enabled {
+        (group.set1, group.set2, group.set3) = (true, true, true);
     }
 }
 

@@ -228,10 +228,16 @@ fn inevitable_crit_bonus(ctx: &Ctx, pass: &Pass, crit: f64, pre_bifurcate_crit_c
     // Bifurcated crits roll twice per roll-down; only both rolls failing advances the penalty.
     let crit_chance = crit / 100.0;
     let non_crit_chance = 1.0 - crit_chance;
-    let mut bonus_multiplier = crit_chance
-        + 0.7 * non_crit_chance * crit_chance
-        + 0.4 * non_crit_chance.powf(2.0) * crit_chance
-        + 0.1 * non_crit_chance.powf(3.0) * crit_chance;
+    // Each re-roll stacks the less Critical Damage Bonus additively, until no bonus is left.
+    let per_reroll = pob_data::global().misc.get("inevitableCritDamageBonusPerReroll").and_then(|v| v.as_num()).unwrap_or_default();
+    let mut bonus_multiplier = 0.0;
+    for rerolls in 0..=99 {
+        let bonus = 1.0 + per_reroll / 100.0 * f64::from(rerolls);
+        if bonus <= 0.0 {
+            break;
+        }
+        bonus_multiplier += bonus * non_crit_chance.powi(rerolls) * crit_chance;
+    }
     if ctx.skill_mod_list.flag(Some(&pass.cfg), &["BifurcateCrit"]) {
         // The terminating stage can crit twice, so its bonus scales with the expected
         // number of crits on that stage.

@@ -78,6 +78,11 @@ impl SkillsTab {
             main_active_skill_calcs: Some(num(a("mainActiveSkillCalcs")).unwrap_or(1.0)),
             ..Default::default()
         };
+        // Groups saved before set 3 existed only join it when they were in both sets.
+        group.set3 = match a("set3") {
+            Some(v) => v == "true",
+            None => group.set1 && group.set2,
+        };
         group.gem_list = node.nodes().map(load_gem).collect();
         if let (Some(part), Some(first)) = (a("skillPart"), group.gem_list.first_mut()) {
             first.skill_part = lua_tonumber(part);
@@ -215,6 +220,7 @@ fn save_group(group: &SocketGroup, removed: Option<&RemovedKey>) -> XmlNode {
         .with_attr("includeInFullDPS", opt_bool(group.include_in_full_dps))
         .with_attr("set1", group.set1.to_string())
         .with_attr("set2", group.set2.to_string())
+        .with_attr("set3", group.set3.to_string())
         .with_attr("mainActiveSkill", tostring_opt(group.main_active_skill))
         .with_attr("mainActiveSkillCalcs", tostring_opt(group.main_active_skill_calcs));
     node.set_attr("groupCount", group.group_count.map(num_to_string));

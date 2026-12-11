@@ -31,4 +31,6 @@ spec_harness::spec_cases! { "TestDefence_spec.lua";
     no_armour_max_hits: "TestDefence no armour max hits",
     uses_ordinary_block_chance_against_blockable_spell_hits: "TestDefence uses ordinary block chance against blockable spell hits",
     uses_the_ordinary_block_cap_and_respects_unblockable_spell_hits: "TestDefence uses the ordinary block cap and respects unblockable spell hits",
+    energy_shield_added_to_defensive_thresholds_parses_adding_a_percentage_of_maximum_energy_s: "TestDefence energy shield added to defensive thresholds parses adding a percentage of maximum Energy Shield to Stun, Ailment, and Freeze Thresholds",
+    energy_shield_added_to_defensive_thresholds_adds_percentages_of_maximum_energy_shield_to_s: "TestDefence energy shield added to defensive thresholds adds percentages of maximum Energy Shield to Stun, Ailment, and Freeze Thresholds",
 }

@@ -13,7 +13,16 @@ use pob_oracle::Oracle;
 use serde_json::Value as Json;
 
 /// Lines whose Lua result cannot be reproduced, with the reason.
-const KNOWN_EXCEPTIONS: &[(&str, &str)] = &[];
+const KNOWN_EXCEPTIONS: &[(&str, &str)] = &[
+    (
+        "Attribute Passive Skills can instead grant 5% increased Damage",
+        "the shipped Data/ModCache.lua predates ModParser's empty entry for this line, and Lua reads the cache first",
+    ),
+    (
+        "Attribute Passive Skills can instead grant 5% increased Cost Efficiency",
+        "the shipped Data/ModCache.lua predates ModParser's empty entry for this line, and Lua reads the cache first",
+    ),
+];
 
 const BATCH: usize = 2000;
 

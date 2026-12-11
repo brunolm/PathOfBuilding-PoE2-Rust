@@ -28,10 +28,10 @@ for id, n in pairs(spec.allocNodes) do
     connected[tostring(id)] = n.connectedToStart or false
 end
 for id, n in pairs(spec.nodes) do dist[tostring(id)] = n.pathDist end
-local used, asc, sec, sockets, ws1, ws2 = spec:CountAllocNodes()
+local used, asc, sec, sockets, ws1, ws2, ws3 = spec:CountAllocNodes()
 return {
     alloc = alloc, dist = dist, depends = depends, modes = modes, dn = dn, connected = connected,
-    counts = { used, asc, sec, sockets, ws1, ws2 }, class = spec.curClassId, ascend = spec.curAscendClassId,
+    counts = { used, asc, sec, sockets, ws1, ws2, ws3 }, class = spec.curClassId, ascend = spec.curAscendClassId,
 }
 "#;
 
@@ -68,7 +68,7 @@ fn compare_state(fx: &Fixture, spec: &PassiveSpec, context: &str) {
     let want: Vec<u64> = list(&lua["counts"]).iter().map(|v| v.as_u64().unwrap()).collect();
     assert_eq!(
         want,
-        [c.used, c.ascendancy, c.secondary_ascendancy, c.sockets, c.weapon_set1, c.weapon_set2].map(u64::from),
+        [c.used, c.ascendancy, c.secondary_ascendancy, c.sockets, c.weapon_set1, c.weapon_set2, c.weapon_set3].map(u64::from),
         "{context}: CountAllocNodes"
     );
 }

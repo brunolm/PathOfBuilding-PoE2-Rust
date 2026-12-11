@@ -77,7 +77,7 @@ impl Model {
                 }
                 None => (false, true),
             };
-            let shown = !inactive && parent_shown && base_slot_shown(&def.name, set.use_second_weapon_set, flags);
+            let shown = !inactive && parent_shown && base_slot_shown(def, set.weapon_set, flags);
             views.push(SlotView { def: def.clone(), sel_item_id: sel, inactive, shown, active });
         }
         let Some(spec) = spec else { return views };
@@ -244,13 +244,13 @@ impl Model {
     }
 }
 
-/// Whether a base slot is visible: weapon slots follow the weapon set, Ring 3 needs the
-/// extra ring slot.
-fn base_slot_shown(name: &str, second_set: bool, flags: &EnvFlags) -> bool {
-    let base = name.split(" Jewel Socket").next().unwrap_or(name);
-    if base.starts_with("Weapon") {
-        return base.ends_with("Swap") == second_set;
+/// Whether a base slot is visible: weapon slots follow the selected weapon set, Ring 3
+/// needs the extra ring slot.
+fn base_slot_shown(def: &SlotDef, weapon_set: u8, flags: &EnvFlags) -> bool {
+    if let Some(set) = def.weapon_set {
+        return set == weapon_set;
     }
+    let base = def.name.split(" Jewel Socket").next().unwrap_or(&def.name);
     if base == "Ring 3" {
         return flags.additional_ring_slot;
     }

@@ -243,6 +243,10 @@ pub(crate) fn fill(l: &mut PatternList) {
         let num = arg(a, 0);
         list![md!("EffectOfBonusesFromWand", "INC", neg(num))]
     }));
+    l.set("(%d+)%% less bonuses gained from equipped wand", Entry::func(|a| {
+        let num = arg(a, 0);
+        list![md!("EffectOfBonusesFromWand", "MORE", neg(num))]
+    }));
     l.set("(%d+)%% reduced bonuses gained from equipped focus", Entry::func(|a| {
         let num = arg(a, 0);
         list![md!("EffectOfBonusesFromFocus", "INC", neg(num))]
@@ -470,6 +474,10 @@ pub(crate) fn fill(l: &mut PatternList) {
             ),
         ]
     }));
+    l.set("gain (%d+) life on dealing an opening blow", Entry::func(|a| {
+        let num = arg(a, 0);
+        list![md!("LifeOnHit", "BASE", num, Value::Nil, ModFlag::Hit, tbl! { type = "Condition", var = "OpeningBlow" })]
+    }));
     l.set("gain (%d+) life per blinded enemy hit with this weapon", Entry::func(|a| {
         let num = arg(a, 0);
         list![
@@ -602,6 +610,21 @@ pub(crate) fn fill(l: &mut PatternList) {
             ),
         ]
     }));
+    l.set(
+        "recover (%d+)%% of ?m?a?x?i?m?u?m? life on kill if you[' ]h?a?ve used a life flask in the past %d+ seconds?",
+        Entry::func(|a| {
+            let num = arg(a, 0);
+            list![
+                md!(
+                    "LifeOnKill",
+                    "BASE",
+                    1,
+                    tbl! { type = "PercentStat", stat = "Life", percent = num },
+                    tbl! { type = "Condition", var = "UsingLifeFlask" },
+                ),
+            ]
+        }),
+    );
     l.set("(%d+)%% chance to recover all life when you kill an enemy", Entry::func(|a| {
         let chance = arg(a, 0);
         list![
@@ -1360,6 +1383,18 @@ pub(crate) fn fill(l: &mut PatternList) {
         ]
     }));
     l.set("gain (%d+)%% of maximum energy shield as additional (%a+) threshold", Entry::func(|a| {
+        let num = arg(a, 0);
+        let stat_type = arg(a, 2);
+        list![
+            md!(
+                cat!(first_to_upper(stat_type), "Threshold"),
+                "BASE",
+                1,
+                tbl! { type = "PercentStat", stat = "EnergyShield", percent = num },
+            ),
+        ]
+    }));
+    l.set("add (%d+)%% of maximum energy shield to your (%a+) threshold", Entry::func(|a| {
         let num = arg(a, 0);
         let stat_type = arg(a, 2);
         list![

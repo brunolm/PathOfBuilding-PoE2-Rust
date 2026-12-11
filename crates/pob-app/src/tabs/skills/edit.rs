@@ -154,21 +154,18 @@ pub fn set_main_group(build: &mut BuildState, index: usize) {
 }
 
 pub fn edit_group(build: &mut BuildState, group: &GroupRef, edit: GroupEdit) {
+    let weapon_set_count = build.weapon_set_count();
     {
         let mut g = group.borrow_mut();
         match edit {
             GroupEdit::Label(label) => g.label = Some(label),
             GroupEdit::Set(set, state) => {
-                // A group must stay enabled in at least one weapon set.
-                let other = if set == 1 { g.set2 } else { g.set1 };
-                if !state && !other {
+                // A group must stay enabled in at least one available weapon set.
+                let other_enabled = (1..=weapon_set_count).any(|other| other != set && g.in_weapon_set(other));
+                if !state && !other_enabled {
                     return;
                 }
-                if set == 1 {
-                    g.set1 = state;
-                } else {
-                    g.set2 = state;
-                }
+                g.set_weapon_set(set, state);
             }
             GroupEdit::Enabled(state) => g.enabled = state,
             GroupEdit::IncludeInFullDps(state) => g.include_in_full_dps = state,

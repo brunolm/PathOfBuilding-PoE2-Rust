@@ -131,6 +131,7 @@ pub struct SocketGroup {
     pub slot: Option<String>,
     pub set1: bool,
     pub set2: bool,
+    pub set3: bool,
     pub main_active_skill: Option<f64>,
     pub main_active_skill_calcs: Option<f64>,
     pub gem_list: Vec<GemRef>,
@@ -150,6 +151,26 @@ pub struct SocketGroup {
 impl SocketGroup {
     pub fn new_ref(group: SocketGroup) -> GroupRef {
         Rc::new(RefCell::new(group))
+    }
+
+    /// `socketGroup["set" .. set]`; false outside sets 1 to 3.
+    pub fn in_weapon_set(&self, set: u8) -> bool {
+        match set {
+            1 => self.set1,
+            2 => self.set2,
+            3 => self.set3,
+            _ => false,
+        }
+    }
+
+    /// `socketGroup["set" .. set] = state` for sets 1 to 3.
+    pub fn set_weapon_set(&mut self, set: u8, state: bool) {
+        match set {
+            1 => self.set1 = state,
+            2 => self.set2 = state,
+            3 => self.set3 = state,
+            _ => {}
+        }
     }
 }
 
@@ -193,10 +214,10 @@ pub struct RuneChoice {
     pub mods: Vec<ModRef>,
 }
 
-/// An item set: slot name -> selected item id, and the weapon swap state.
+/// An item set: slot name -> selected item id, and the selected weapon set.
 #[derive(Clone, Debug, Default)]
 pub struct ItemSet {
-    pub use_second_weapon_set: bool,
+    pub weapon_set: u8,
     pub slots: BTreeMap<String, i64>,
 }
 
@@ -209,7 +230,8 @@ pub struct ItemsTab {
     pub rune_slots: Vec<(String, RuneChoice)>,
     pub item_sets: BTreeMap<u32, ItemSet>,
     pub item_set_order: Vec<u32>,
-    pub use_second_weapon_set: bool,
+    /// `activeItemSet.weaponSet`: 1 to 3.
+    pub weapon_set: u8,
     /// `lastWeaponFlagState`.
     pub last_weapon_flag_state: RefCell<Option<crate::setup::WeaponFlagState>>,
 }
@@ -226,6 +248,12 @@ impl ItemsTab {
     /// The item selected in a slot (`items[slots[name].selItemId]`).
     pub fn slot_item(&self, name: &str) -> Option<ItemRef> {
         self.slot(name).and_then(|s| self.item(s.sel_item_id))
+    }
+
+    /// `ItemsTab:GetWeaponSetCount(modDB)`: the third weapon set is only available with
+    /// "Gain an additional Weapon Set", or while it is the selected set.
+    pub fn weapon_set_count(&self, mod_db: Option<&StoreRef>) -> u8 {
+        if self.weapon_set == 3 || mod_db.is_some_and(|db| db.flag(None, &["AdditionalWeaponSet"])) { 3 } else { 2 }
     }
 }
 
@@ -277,24 +305,21 @@ pub struct CalcBuild {
 }
 
 impl CalcBuild {
-    /// `skillsTab:GetSocketGroupWeaponSet(group)`.
+    /// `skillsTab:GetSocketGroupWeaponSet(group)`: the active weapon set if the group can
+    /// be used in it, otherwise the first set it can be used in.
     pub fn socket_group_weapon_set(&self, group: Option<&SocketGroup>) -> u8 {
-        match group {
-            Some(g) if !g.set1 || !g.set2 => {
-                if g.set2 {
-                    2
-                } else {
-                    1
-                }
-            }
-            _ => {
-                if self.items_tab.use_second_weapon_set {
-                    2
-                } else {
-                    1
-                }
-            }
+        let active_set = self.items_tab.weapon_set;
+        let Some(group) = group else { return active_set };
+        if group.in_weapon_set(active_set) {
+            return active_set;
         }
+        (1..=3).find(|&set| group.in_weapon_set(set)).unwrap_or(active_set)
+    }
+
+    /// `skillsTab:IsSocketGroupInAllWeaponSets(group)`, counting the sets `mod_db` makes
+    /// available.
+    pub fn is_socket_group_in_all_weapon_sets(&self, group: &SocketGroup, mod_db: Option<&StoreRef>) -> bool {
+        (1..=self.items_tab.weapon_set_count(mod_db)).all(|set| group.in_weapon_set(set))
     }
 
     pub fn socket_groups(&self) -> Vec<GroupRef> {

@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use pob_core::common::round_to;
+use pob_core::common::{round_to, weapon_set_slot_name};
 use pob_core::Table;
 use pob_data::GrantedEffect;
 
@@ -150,7 +150,7 @@ fn set_minion_weapons(env: &Env, skill: &SkillRef, minion: &ActorRef, minion_typ
         }
         let weapon = match &info.item_set {
             Some(set) => {
-                let slot_name = if set.use_second_weapon_set { format!("{slot} Swap") } else { slot.to_string() };
+                let slot_name = weapon_set_slot_name(slot, set.weapon_set);
                 set.slots.get(&slot_name).and_then(|id| env.build.items_tab.item(*id)).filter(|item| item.weapon_data.is_some()).map(|item| item.weapon(index))
             }
             None => Some(Some(if index == 1 { env.player.weapon_data1() } else { env.player.weapon_data2() })),

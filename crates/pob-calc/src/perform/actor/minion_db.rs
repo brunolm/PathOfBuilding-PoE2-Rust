@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use pob_core::common::round;
+use pob_core::common::{round, weapon_set_slot_name};
 use pob_core::lua_fmt::num_to_string;
 use pob_core::{Mod, ModFlag, ModType, SkillType, Value};
 
@@ -140,8 +140,8 @@ fn add_item_mods(env: &Env, minion: &ActorRef, minion_db: &StoreRef) {
         let mut slot_name = slot.slot_name.clone();
         let item = match &info.item_set {
             Some(item_set) => {
-                if slot.weapon_set == Some(1) && item_set.use_second_weapon_set {
-                    slot_name.push_str(" Swap");
+                if slot.weapon_set.is_some() {
+                    slot_name = weapon_set_slot_name(&slot_name, item_set.weapon_set);
                 }
                 item_set.slots.get(&slot_name).and_then(|id| items_tab.item(*id))
             }

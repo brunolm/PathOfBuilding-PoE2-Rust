@@ -10,9 +10,11 @@ use crate::build::state::BuildState;
 const LUA_WARNING_FOR: &str = r#"
 newBuild()
 local id = 0
-for _ = 1, __set1 + __set2 do
-    id = id + 1
-    build.spec.allocNodes["fake" .. id] = { type = "Normal", allocMode = id <= __set1 and 1 or 2 }
+for set, used in ipairs(__used) do
+    for _ = 1, used do
+        id = id + 1
+        build.spec.allocNodes["fake" .. id] = { type = "Normal", allocMode = set }
+    end
 end
 build.controls.warnings.lines = { }
 build:EstimatePlayerProgress()
@@ -24,39 +26,50 @@ return false
 
 #[test]
 fn names_weapon_set_1_when_set_1_has_fewer_points_allocated() {
-    assert_eq!(warning_for(1, 3).as_deref(), Some("You have 2 Weapon set 1 passives available"));
+    assert_eq!(warning_for(&[1, 3]).as_deref(), Some("You have 2 Weapon set 1 passives available"));
 }
 
 #[test]
 fn names_weapon_set_2_when_set_2_has_fewer_points_allocated() {
-    assert_eq!(warning_for(3, 1).as_deref(), Some("You have 2 Weapon set 2 passives available"));
+    assert_eq!(warning_for(&[3, 1]).as_deref(), Some("You have 2 Weapon set 2 passives available"));
 }
 
-/// Marks `set1 + set2` normal nodes allocated to the weapon sets without pathing, as the
+#[test]
+fn names_weapon_set_3_when_set_3_has_fewer_points_allocated() {
+    assert_eq!(warning_for(&[3, 3, 1]).as_deref(), Some("You have 2 Weapon set 3 passives available"));
+}
+
+#[test]
+fn says_nothing_when_both_sets_have_the_same_number_allocated() {
+    assert_eq!(warning_for(&[2, 2]), None);
+}
+
+/// Marks `used[set - 1]` normal nodes allocated to each weapon set without pathing, as the
 /// spec does, and checks the Rust warning against the Lua one.
-fn warning_for(set1: usize, set2: usize) -> Option<String> {
+fn warning_for(used: &[usize]) -> Option<String> {
     let build = BuildState::new_build(None, 0.0).expect("new build");
     {
         let mut spec = build.spec_mut();
-        let ids: Vec<_> = spec.nodes.iter().filter(|(_, n)| is_plain_normal(n)).map(|(id, _)| *id).take(set1 + set2).collect();
-        for (i, id) in ids.into_iter().enumerate() {
-            let node = spec.nodes.get_mut(&id).expect("node");
-            node.alloc = true;
-            node.alloc_mode = if i < set1 { 1 } else { 2 };
-            spec.alloc_nodes.insert(id);
+        let total = used.iter().sum();
+        let mut ids = spec.nodes.iter().filter(|(_, n)| is_plain_normal(n)).map(|(id, _)| *id).take(total).collect::<Vec<_>>().into_iter();
+        for (set, count) in (1..).zip(used) {
+            for id in ids.by_ref().take(*count) {
+                let node = spec.nodes.get_mut(&id).expect("node");
+                node.alloc = true;
+                node.alloc_mode = set;
+                spec.alloc_nodes.insert(id);
+            }
         }
     }
     let counts = build.spec().count_alloc_nodes();
-    let got = Acts::load().estimate(&counts, 0.0, 0.0).warnings.into_iter().find(|w| w.contains("passives available"));
-    assert_eq!(got, lua_warning_for(set1, set2), "set 1: {set1}, set 2: {set2}");
+    let got = Acts::load().estimate(&counts, 0.0, 0.0, build.weapon_set_count()).warnings.into_iter().find(|w| w.contains("passives available"));
+    assert_eq!(got, lua_warning_for(used), "per-set counts: {used:?}");
     got
 }
 
-fn lua_warning_for(set1: usize, set2: usize) -> Option<String> {
+fn lua_warning_for(used: &[usize]) -> Option<String> {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
-    let globals = oracle.lua().globals();
-    globals.set("__set1", set1).unwrap();
-    globals.set("__set2", set2).unwrap();
+    oracle.lua().globals().set("__used", used.to_vec()).unwrap();
     oracle.eval_json(LUA_WARNING_FOR).expect("Lua warning").as_str().map(str::to_string)
 }
 
