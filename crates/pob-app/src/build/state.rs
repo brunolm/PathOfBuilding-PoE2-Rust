@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use anyhow::{Context, Result};
 use pob_build::BuildDocument;
-use pob_calc::calcs::{MiscCalculator, build_output, wipe_global_cache};
+use pob_calc::calcs::{MiscCalculator, build_output};
 use pob_calc::model::{ActorRef, CalcBuild, Env, Mode, Output, Override};
 use pob_core::{Table, Value};
 use pob_engine::doc_sync::DocLink;
@@ -108,21 +108,10 @@ impl BuildState {
     /// `CalcsTab:BuildOutput(validateWeaponSets)`: the calculation, redone when moving
     /// socket groups to the weapon sets their skills work in changed any.
     pub fn recalc_validating(&mut self, validate: &Validate) {
-        wipe_global_cache();
         let calc = self.calc.clone();
-        let revision = self.revision + 1;
-        let result = guarded(|| build_output(&calc, Mode::Main)).and_then(|env| {
-            if !self.weapon_sets.reconcile(&calc, &env, revision, validate) {
-                return Ok(env);
-            }
-            self.unsaved = true;
-            wipe_global_cache();
-            let env = guarded(|| build_output(&calc, Mode::Main))?;
-            self.weapon_sets.cache_env(&calc, Some(&env), revision);
-            Ok(env)
-        });
-        match result {
-            Ok(env) => {
+        match self.weapon_sets.build_main_output(&calc, self.revision + 1, validate) {
+            Ok((env, moved)) => {
+                self.unsaved |= moved;
                 self.stats = sidebar_stats(&env);
                 self.env = Some(env);
                 self.calc_error = None;

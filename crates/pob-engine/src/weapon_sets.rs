@@ -6,6 +6,8 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use anyhow::Result;
+use pob_calc::calcs::{build_output, wipe_global_cache};
 use pob_calc::model::{CalcBuild, Env, GroupRef, Mode, Override, SocketGroup};
 use pob_calc::setup::init_env;
 
@@ -40,6 +42,21 @@ pub struct WeaponSetValidity {
 }
 
 impl WeaponSetValidity {
+    /// `CalcsTab:BuildOutput(validateWeaponSets)`: the main calculation, redone when moving
+    /// socket groups to the weapon sets their skills work in changed any. The flag is
+    /// whether a group moved.
+    pub fn build_main_output(&mut self, calc: &Rc<CalcBuild>, revision: u64, validate: &Validate) -> Result<(Rc<Env>, bool)> {
+        wipe_global_cache();
+        let env = guarded(|| build_output(calc, Mode::Main))?;
+        if !self.reconcile(calc, &env, revision, validate) {
+            return Ok((env, false));
+        }
+        wipe_global_cache();
+        let env = guarded(|| build_output(calc, Mode::Main))?;
+        self.cache_env(calc, Some(&env), revision);
+        Ok((env, true))
+    }
+
     /// `ReconcileSocketGroupWeaponSets(env, validateSocketGroup)` for the calculation of
     /// `revision`. True when a group's sets changed.
     pub fn reconcile(&mut self, calc: &Rc<CalcBuild>, env: &Env, revision: u64, validate: &Validate) -> bool {

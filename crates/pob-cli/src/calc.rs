@@ -3,9 +3,8 @@
 use anyhow::{Context, Result, anyhow, bail};
 use pob_build::BuildDocument;
 use pob_build::skills::SocketGroup;
-use pob_calc::calcs::{build_output, wipe_global_cache};
-use pob_calc::model::Mode;
 use pob_core::Value;
+use pob_engine::weapon_sets::{Validate, WeaponSetValidity};
 use serde_json::{Map, Value as Json};
 
 /// The numeric and boolean entries of the player output; non-finite numbers are left out,
@@ -13,9 +12,7 @@ use serde_json::{Map, Value as Json};
 pub fn main_output(doc: &BuildDocument) -> Result<Map<String, Json>> {
     let build = pob_engine::load_build(&doc.save()).context("loading the build")?;
     pob_engine::party::install_from_doc(&build, &doc.party);
-    wipe_global_cache();
-    let env = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| build_output(&build, Mode::Main)))
-        .map_err(|e| anyhow!("calculation failed: {}", panic_message(&e)))?;
+    let (env, _) = WeaponSetValidity::default().build_main_output(&build, 1, &Validate::None)?;
     let output = env.player.output();
     let output = output.borrow();
     let mut out = Map::new();
@@ -61,10 +58,6 @@ fn find_group(groups: &[SocketGroup], name: &str) -> Option<usize> {
     let by_display = || groups.iter().position(|g| is(&g.compute_display_label()));
     let by_gem = || groups.iter().position(|g| g.gem_list.iter().any(|gem| is(&gem.name_spec)));
     by_label.or_else(by_display).or_else(by_gem).map(|i| i + 1)
-}
-
-fn panic_message(e: &Box<dyn std::any::Any + Send>) -> String {
-    e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_else(|| "panic".into())
 }
 
 #[cfg(test)]

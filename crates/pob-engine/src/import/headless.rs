@@ -5,8 +5,7 @@ use std::rc::Rc;
 
 use anyhow::{Context, Result, bail};
 use pob_build::BuildDocument;
-use pob_calc::calcs::{build_output, wipe_global_cache};
-use pob_calc::model::{CalcBuild, Mode};
+use pob_calc::model::CalcBuild;
 use pob_tree::spec::ImportedJewelData;
 use serde_json::Value as Json;
 
@@ -81,19 +80,8 @@ impl HeadlessBuild {
     /// `CalcsTab:BuildOutput(validateWeaponSets)`: recalculated when moving socket groups to
     /// the weapon sets their skills work in changed any.
     fn recalc_with(&mut self, validate: &Validate) {
-        wipe_global_cache();
-        let calc = self.calc.clone();
         self.revision += 1;
-        let result = guarded(|| build_output(&calc, Mode::Main)).and_then(|env| {
-            if !self.weapon_sets.reconcile(&calc, &env, self.revision, validate) {
-                return Ok(());
-            }
-            wipe_global_cache();
-            let env = guarded(|| build_output(&calc, Mode::Main))?;
-            self.weapon_sets.cache_env(&calc, Some(&env), self.revision);
-            Ok(())
-        });
-        if let Err(e) = result {
+        if let Err(e) = self.weapon_sets.build_main_output(&self.calc, self.revision, validate) {
             self.error = Some(format!("{e:#}"));
         }
     }
