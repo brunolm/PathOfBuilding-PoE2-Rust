@@ -103,7 +103,7 @@ fn owner(file: &str, parity: bool) -> Owner {
     let (top, rest) = file.split_once('/').unwrap_or((file, ""));
     match top {
         "Cargo.toml" | "Cargo.lock" | ".cargo" | "rust-toolchain.toml" => Owner::All,
-        "crates" => rest.split_once('/').map_or(Owner::None, |(dir, _)| Owner::CrateDir(dir.to_string())),
+        "crates" | "game-tools" => rest.split_once('/').map_or(Owner::None, |(dir, _)| Owner::CrateDir(dir.to_string())),
         "data" => Owner::Packages(&["pob-data", "pob-tree", "pob-export"]),
         // pob-export's json_parity converts the Lua data modules with Rust, without running the Lua.
         "src" if parity => Owner::Parity,
@@ -114,7 +114,7 @@ fn owner(file: &str, parity: bool) -> Owner {
 }
 
 struct Workspace {
-    /// Package name to its folder name under `crates/`.
+    /// Package name to its folder name under `crates/` or `game-tools/`.
     dirs: BTreeMap<String, String>,
     parity: BTreeSet<String>,
     /// Package name to the workspace packages that depend on it (normal, dev or build).
@@ -188,6 +188,8 @@ mod tests {
     #[test]
     fn maps_changed_files_to_their_owners() {
         assert_eq!(owner("crates/pob-calc/src/lib.rs", false), Owner::CrateDir("pob-calc".into()));
+        assert_eq!(owner("game-tools/loupe/src/win.rs", false), Owner::CrateDir("loupe".into()));
+        assert_eq!(owner("game-tools/README.md", false), Owner::None);
         assert_eq!(owner("Cargo.lock", false), Owner::All);
         assert_eq!(owner("data/gems.json", false), Owner::Packages(&["pob-data", "pob-tree", "pob-export"]));
         assert_eq!(owner("src/Modules/CalcOffence.lua", false), Owner::Packages(&["pob-export"]));

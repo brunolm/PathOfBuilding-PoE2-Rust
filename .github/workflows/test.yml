@@ -35,7 +35,7 @@ jobs:
             packages: >-
               -p pob-build -p pob-calc -p pob-cli -p pob-compare -p pob-core -p pob-data
               -p pob-export -p pob-lua-pattern -p pob-modparser -p pob-oracle -p pob-trade
-              -p pob-update -p xtask
+              -p pob-update -p pob-loupe -p xtask
             features: >-
               pob-build/parity,pob-calc/parity,pob-cli/parity,pob-core/parity,pob-data/parity,pob-export/parity,pob-lua-pattern/parity,pob-modparser/parity,pob-trade/parity
     env:
