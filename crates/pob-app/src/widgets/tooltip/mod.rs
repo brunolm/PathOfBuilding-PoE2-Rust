@@ -21,7 +21,7 @@ use eframe::egui::Color32;
 use super::bitmap_font::Face;
 
 pub use art::Image;
-pub use draw::{hover, inline, show_at};
+pub use draw::{hover, inline, measure, show_at};
 pub use placement::node_anchor;
 
 /// A SimpleGraphic font name.

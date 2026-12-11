@@ -36,6 +36,9 @@ pub struct Tooltip {
     pub font: Font,
     /// `childTooltips`: the granted skills' gem tooltips, shown beside the item's.
     pub children: Vec<crate::tabs::skills::Tip>,
+    /// The calculation output of equipping the item in each slot its stat differences show,
+    /// by slot label, in the tooltip's order.
+    pub slot_outputs: Vec<(String, pob_core::Table)>,
 }
 
 impl Tooltip {

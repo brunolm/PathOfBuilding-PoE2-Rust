@@ -36,6 +36,8 @@ pub enum Check {
     MigrateAugments,
     NotSupportedModTooltips,
     InvertSliderScrollDirection,
+    LoupeEnabled,
+    LoupeAdvancedCopy,
 }
 
 impl Check {
@@ -54,6 +56,8 @@ impl Check {
             Check::MigrateAugments => s.migrate_augments,
             Check::NotSupportedModTooltips => s.not_supported_mod_tooltips,
             Check::InvertSliderScrollDirection => s.invert_slider_scroll_direction.unwrap_or(false),
+            Check::LoupeEnabled => s.loupe_enabled,
+            Check::LoupeAdvancedCopy => s.loupe_advanced_copy,
         }
     }
 
@@ -72,6 +76,8 @@ impl Check {
             Check::MigrateAugments => s.migrate_augments = on,
             Check::NotSupportedModTooltips => s.not_supported_mod_tooltips = on,
             Check::InvertSliderScrollDirection => s.invert_slider_scroll_direction = Some(on),
+            Check::LoupeEnabled => s.loupe_enabled = on,
+            Check::LoupeAdvancedCopy => s.loupe_advanced_copy = on,
         }
     }
 }
@@ -95,6 +101,7 @@ pub enum Edit {
     ItemQuality(String),
     CharLevel(String),
     AffixQuality(f64),
+    LoupeHotkey(String),
 }
 
 pub struct OptionsPopup {
@@ -107,6 +114,7 @@ pub struct OptionsPopup {
     gem_quality: String,
     item_quality: String,
     char_level: String,
+    loupe_hotkey: String,
 }
 
 /// What closing the popup asks of the app.
@@ -139,6 +147,7 @@ impl OptionsPopup {
             gem_quality: num_to_string(settings.default_gem_quality),
             item_quality: num_to_string(settings.default_item_quality),
             char_level: settings.default_char_level.map(num_to_string).unwrap_or_default(),
+            loupe_hotkey: settings.loupe_hotkey.clone(),
         }
     }
 
@@ -168,6 +177,12 @@ impl OptionsPopup {
                 settings.default_char_level = Some(self.char_level.parse().unwrap_or(1.0f64).clamp(1.0, 100.0));
             }
             Edit::AffixQuality(value) => settings.default_item_affix_quality = (value.clamp(0.0, 1.0) * 100.0).round() / 100.0,
+            Edit::LoupeHotkey(text) => {
+                if let Ok(hotkey) = text.parse::<pob_loupe::Hotkey>() {
+                    settings.loupe_hotkey = hotkey.to_string();
+                }
+                self.loupe_hotkey = text;
+            }
         }
     }
 

@@ -23,6 +23,7 @@ pob-data = { path = "../pob-data" }
 pob-engine = { path = "../pob-engine" }
 pob-items = { path = "../pob-items" }
 pob-lua-pattern = { path = "../pob-lua-pattern" }
+pob-loupe = { path = "../../game-tools/loupe" }
 pob-modparser = { path = "../pob-modparser" }
 pob-trade = { path = "../pob-trade" }
 pob-update = { path = "../pob-update" }

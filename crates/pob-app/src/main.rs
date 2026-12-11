@@ -24,6 +24,7 @@ mod cloud;
 mod crash;
 mod format;
 mod links;
+mod loupe;
 mod main_bar;
 mod options;
 mod paths;
@@ -69,7 +70,7 @@ fn apply_update(args: &[String]) -> Result<()> {
 }
 
 fn parse_args(mut args: impl Iterator<Item = String>) -> Result<LaunchOptions> {
-    let mut options = LaunchOptions { user_path: None, build_file: None, compare_file: None, build_link: None, node_power: false, smoke: None, update_fixture: None, window_size: [1600.0, 900.0] };
+    let mut options = LaunchOptions { user_path: None, build_file: None, compare_file: None, build_link: None, node_power: false, smoke: None, update_fixture: None, window_size: [1600.0, 900.0], loupe_item: None };
     let mut smoke = false;
     let mut screenshot = None;
     let mut settle = Duration::from_secs(8);
@@ -81,6 +82,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<LaunchOptions> {
             "--build" => options.build_file = Some(PathBuf::from(value("--build")?)),
             "--compare" => options.compare_file = Some(PathBuf::from(value("--compare")?)),
             "--node-power" => options.node_power = true,
+            "--loupe-item" => options.loupe_item = Some(PathBuf::from(value("--loupe-item")?)),
             "--window-size" => {
                 let text = value("--window-size")?;
                 let Some((w, h)) = text.split_once('x') else { bail!("expected <w>x<h>, got '{text}'") };

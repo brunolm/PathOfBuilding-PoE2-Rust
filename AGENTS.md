@@ -38,6 +38,7 @@ behaviour; the parity tests run the Lua headlessly (`crates/pob-oracle`) and com
 | `pob-oracle` | Runs the Lua application headlessly for parity tests |
 | `pob-cli`, `pob-compare` | Command-line calculator; Lua-against-Rust comparison of real builds |
 | `pob-update`, `xtask` | Standalone release updates and packaging |
+| `pob-loupe` (`game-tools/loupe`) | Loupe's in-game hotkey and item copy; the overlay lives in `pob-app/src/loupe` |
 
 `docs/port-coverage.md` maps every Lua function to its Rust counterpart. Ported code cites the Lua name
 in its doc comment (`calcs.offence`, `PassiveSpecClass:BuildAllDependsAndPaths`), so grepping the crates

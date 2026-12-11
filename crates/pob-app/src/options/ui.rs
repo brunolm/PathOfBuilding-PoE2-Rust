@@ -143,6 +143,22 @@ impl OptionsPopup {
         for (check, label, tip) in APP_CHECKS {
             check_row(ui, settings, check, label, tip, edits);
         }
+        self.loupe_rows(ui, settings, edits);
+    }
+
+    fn loupe_rows(&self, ui: &mut Ui, settings: &Settings, edits: &mut Vec<Edit>) {
+        let tip = "Press the hotkey over an item in Path of Exile 2 to see what it would change on the open build.";
+        check_row(ui, settings, Check::LoupeEnabled, "Loupe item check in game:", tip, edits);
+        row(ui, "Loupe hotkey:", "A key with modifiers, like Shift+C or Ctrl+Alt+F5.", |ui| {
+            let mut text = self.loupe_hotkey.clone();
+            if ui.add(crate::widgets::edit::Edit::singleline(&mut text).width(120.0).limit(24)).changed() {
+                edits.push(Edit::LoupeHotkey(text));
+            }
+            if self.loupe_hotkey.parse::<pob_loupe::Hotkey>().is_err() {
+                ui.label(colored_job(&format!("{}Not a hotkey", crate::format::ColorCode::Negative.escape()), FontId::proportional(14.0), Color32::WHITE));
+            }
+        });
+        check_row(ui, settings, Check::LoupeAdvancedCopy, "Loupe uses advanced copy:", "Copies with Ctrl+Alt+C, which adds the modifier tiers.", edits);
     }
 
     fn build_section(&self, ui: &mut Ui, settings: &Settings, edits: &mut Vec<Edit>) {

@@ -63,6 +63,7 @@ pub struct PobApp {
     /// `main:OpenCloudErrorPopup`s, the last on top.
     cloud_errors: Vec<CloudErrorPopup>,
     screenshots: Screenshots,
+    loupe: crate::loupe::Loupe,
 }
 
 pub struct LaunchOptions {
@@ -77,6 +78,8 @@ pub struct LaunchOptions {
     pub update_fixture: Option<PathBuf>,
     /// The starting window size (logical points).
     pub window_size: [f32; 2],
+    /// Item text Loupe shows at start, as if copied in the game.
+    pub loupe_item: Option<PathBuf>,
 }
 
 enum ScreenEvent {
@@ -95,6 +98,7 @@ impl PobApp {
                 (fallback, Some(PathPopup::new(shown, "the Documents folder could not be found")))
             }
         };
+        let loupe = crate::loupe::Loupe::new(options.smoke.is_none(), options.loupe_item.as_deref().and_then(|p| std::fs::read_to_string(p).ok()));
         let mut app = Self {
             screen: Screen::List(Box::new(BuildListScreen::new(&paths.build_path(&Settings::default()), "", None, None))),
             paths,
@@ -116,6 +120,7 @@ impl PobApp {
             link: None,
             cloud_errors: Vec::new(),
             screenshots: Screenshots::default(),
+            loupe,
         };
         if app.path_popup.is_none() {
             app.load_settings();
@@ -498,6 +503,10 @@ impl PobApp {
 }
 
 impl eframe::App for PobApp {
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.loupe.logic(ctx);
+    }
+
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.update_title(&ctx);
@@ -530,6 +539,11 @@ impl eframe::App for PobApp {
         self.cloud_error_popup(&ctx);
         self.error_popup(&ctx);
         self.crash_prompt(&ctx);
+        let build = match &self.screen {
+            Screen::Build(build) => Some(&build.state),
+            Screen::List(_) => None,
+        };
+        self.loupe.ui(&ctx, &self.settings, build);
         crate::widgets::list::paint_drag_text(&ctx);
         crate::widgets::scroll::page_keys_to_wheel(&ctx);
         if let Some(smoke) = &mut self.smoke {

@@ -103,6 +103,9 @@ fn slot_compares(tt: &mut Tooltip, cx: &TipContext, item: &Item, origin: ItemOri
                 .unwrap_or_default();
             format!("^7Equipping this item in {} will give you:{replacing}", view.def.label)
         };
+        if let Some(output) = output.filter(|_| !is_self(sel)) {
+            tt.slot_outputs.push((view.def.label.clone(), output.clone()));
+        }
         add_compare(tt, cx, base, output, &header);
     };
     if cx.settings.slot_only_tooltips && slot.is_some() {

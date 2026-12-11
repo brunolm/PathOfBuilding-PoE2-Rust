@@ -36,6 +36,11 @@ pub fn show_at(ctx: &Context, doc: &Doc, viewport: Rect, place: impl FnOnce(Vec2
     laid.draw(ctx, &painter, pos, viewport, false);
 }
 
+/// The size `doc` takes when shown with `show_at` in `viewport`.
+pub fn measure(ctx: &Context, doc: &Doc, viewport: Rect) -> Vec2 {
+    Laid::new(ctx, doc).dynamic_size(ctx, viewport)
+}
+
 /// Draws `doc` at the cursor of `ui`, taking its space; clickable lines highlight under the
 /// pointer. Returns the entry of the clickable line clicked with any mouse button (the
 /// `*BUTTON` key events Lua's tooltip toggles take).

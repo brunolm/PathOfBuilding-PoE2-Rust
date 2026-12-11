@@ -90,6 +90,12 @@ pub struct Settings {
     pub beta_test: Option<bool>,
     pub invert_slider_scroll_direction: Option<bool>,
     pub disable_dev_auto_save: Option<bool>,
+    /// Loupe: the in-game hotkey that shows what the hovered item would change on the open build.
+    pub loupe_enabled: bool,
+    /// Written like `Shift+C`; see `pob_loupe::Hotkey`.
+    pub loupe_hotkey: String,
+    /// The game's advanced copy (Ctrl+Alt+C), which adds the modifier tiers.
+    pub loupe_advanced_copy: bool,
     /// `Misc` attributes not modelled above, as loaded.
     pub other_misc: BTreeMap<String, String>,
     pub shared_items: SharedItems,
@@ -128,6 +134,9 @@ impl Default for Settings {
             beta_test: None,
             invert_slider_scroll_direction: None,
             disable_dev_auto_save: None,
+            loupe_enabled: true,
+            loupe_hotkey: "Shift+C".into(),
+            loupe_advanced_copy: false,
             other_misc: BTreeMap::new(),
             shared_items: SharedItems::default(),
             other_sections: Vec::new(),
@@ -136,7 +145,7 @@ impl Default for Settings {
 }
 
 /// `Misc` attributes read into typed fields (and the legacy names they replace).
-const TYPED_MISC: [&str; 31] = [
+const TYPED_MISC: [&str; 34] = [
     "buildSortMode",
     "buildPath",
     "nodePowerTheme",
@@ -168,6 +177,9 @@ const TYPED_MISC: [&str; 31] = [
     "betaTest",
     "invertSliderScrollDirection",
     "disableDevAutoSave",
+    "loupeEnabled",
+    "loupeHotkey",
+    "loupeAdvancedCopy",
 ];
 
 impl Settings {
@@ -238,7 +250,10 @@ impl Settings {
         if let Some(v) = text("decimalSeparator") {
             fmt.decimal_separator = v;
         }
-        let bools: [(&str, &mut bool); 10] = [
+        if let Some(v) = text("loupeHotkey") {
+            self.loupe_hotkey = v;
+        }
+        let bools: [(&str, &mut bool); 12] = [
             ("showTitlebarName", &mut self.show_titlebar_name),
             ("edgeSearchHighlight", &mut self.edge_search_highlight),
             ("showWarnings", &mut self.show_warnings),
@@ -249,6 +264,8 @@ impl Settings {
             ("showAnimations", &mut self.show_animations),
             ("showAllItemAffixes", &mut self.show_all_item_affixes),
             ("disableScrollControlInteraction", &mut self.disable_scroll_control_interaction),
+            ("loupeEnabled", &mut self.loupe_enabled),
+            ("loupeAdvancedCopy", &mut self.loupe_advanced_copy),
         ];
         for (key, target) in bools {
             if let Some(v) = flag(key) {
@@ -332,6 +349,9 @@ impl Settings {
             ("betaTest", lua_bool(self.beta_test)),
             ("invertSliderScrollDirection", lua_bool(self.invert_slider_scroll_direction)),
             ("disableDevAutoSave", lua_bool(self.disable_dev_auto_save)),
+            ("loupeEnabled", self.loupe_enabled.to_string()),
+            ("loupeHotkey", self.loupe_hotkey.clone()),
+            ("loupeAdvancedCopy", self.loupe_advanced_copy.to_string()),
         ];
         for (key, value) in attrs {
             node.attrib.insert(key.to_string(), value);
