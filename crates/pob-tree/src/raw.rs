@@ -68,9 +68,9 @@ pub(crate) struct RawConstants {
 pub(crate) struct RawGroup {
     pub x: f64,
     pub y: f64,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lua_array")]
     pub orbits: Vec<u32>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lua_array")]
     pub nodes: Vec<u32>,
     #[serde(default, rename = "isProxy")]
     pub is_proxy: bool,

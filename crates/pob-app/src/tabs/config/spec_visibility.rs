@@ -10,6 +10,7 @@ use pob_build::skills::{GemInstance as DocGem, SkillsTab as DocSkills, SocketGro
 use pob_oracle::Oracle;
 
 use super::visibility::{Filter, GateContext, row_state};
+use crate::tabs::tree::convert::convert_to_version;
 use crate::build::state::BuildState;
 
 /// The spec's `setupMinionSkill`: a group of gems by id, made the main skill.
@@ -44,6 +45,7 @@ runCallback("OnFrame")
 
 const LUA_EXPOSURE_NODES: &str = r#"
 newBuild()
+build.treeTab:ConvertToVersion("0_5", true)
 build.skillsTab:PasteSocketGroup("Fireball 20/0  1")
 local spec = build.spec
 for _, id in ipairs({ 57141, 18940 }) do
@@ -93,10 +95,12 @@ fn shows_minion_rage_for_skeletal_reavers_without_rage_support() {
     assert_eq!(shown(&build, &["multiplierMinionRage"], &lua_minion_skill(&gems)), [true]);
 }
 
-/// The nodes are marked allocated without a path, as the spec does.
+/// The nodes are marked allocated without a path, as the spec does. Shattering Concoction left
+/// the Pathfinder in 1.0, so the build uses the 0.5 tree.
 #[test]
 fn granted_skills_with_exposure_stats_make_exposure_configurable() {
     let mut build = with_group(BuildDocument::new(), vec![DocGem::new("Fireball", 20.0, 0.0)]);
+    convert_to_version(&mut build, "0_5", true).expect("0.5 tree");
     {
         let mut spec = build.spec_mut();
         for id in [57141, 18940] {

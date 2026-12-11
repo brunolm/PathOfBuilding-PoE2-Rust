@@ -15,7 +15,7 @@ use pob_tree::spec::XmlNode as TreeXmlNode;
 use pob_tree::{PassiveSpec, PassiveTree, SpecContext, StatParser};
 
 /// `treeVersionList`, oldest first; `treeVersions[v].display` is the version itself.
-pub const TREE_VERSION_LIST: [&str; 5] = ["0_1", "0_2", "0_3", "0_4", "0_5"];
+pub const TREE_VERSION_LIST: [&str; 6] = ["0_1", "0_2", "0_3", "0_4", "0_5", "1_0"];
 
 /// `latestTreeVersion`.
 pub const LATEST_TREE_VERSION: &str = TREE_VERSION_LIST[TREE_VERSION_LIST.len() - 1];

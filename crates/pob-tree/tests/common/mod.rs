@@ -12,7 +12,7 @@ use pob_oracle::mlua::Function;
 use pob_tree::{PassiveSpec, PassiveTree, SpecContext, StatParser};
 
 /// `treeVersionList` of `GameVersions.lua`; the last entry is `latestTreeVersion`.
-pub const TREE_VERSIONS: [&str; 5] = ["0_1", "0_2", "0_3", "0_4", "0_5"];
+pub const TREE_VERSIONS: [&str; 6] = ["0_1", "0_2", "0_3", "0_4", "0_5", "1_0"];
 pub const LATEST_TREE_VERSION: &str = TREE_VERSIONS[TREE_VERSIONS.len() - 1];
 
 pub struct Fixture {

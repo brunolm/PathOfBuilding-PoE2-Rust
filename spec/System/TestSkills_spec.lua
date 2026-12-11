@@ -1385,6 +1385,8 @@ describe("TestSkills", function()
 	end)
 
 	it("Test granted skills with exposure stats make exposure configurable", function()
+		-- Shattering Concoction left the Pathfinder in 1.0
+		build.treeTab:ConvertToVersion("0_5", true)
 		build.skillsTab:PasteSocketGroup("Fireball 20/0  1")
 		local spec = build.spec
 		local brewConcoctionNode = spec.nodes[57141]

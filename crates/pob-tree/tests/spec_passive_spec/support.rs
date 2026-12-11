@@ -126,7 +126,16 @@ pub struct TestBuild {
 
 impl TestBuild {
     pub fn new() -> Self {
-        let tree = latest_tree();
+        Self::with_tree(latest_tree())
+    }
+
+    /// A new build whose spec uses the `version` tree, as `TreeTab:ConvertToVersion` leaves it.
+    pub fn with_version(version: &str) -> Self {
+        let parser = |line: &str| pob_modparser::parse_mod(line, false);
+        Self::with_tree(Arc::new(PassiveTree::load(version, pob_data::global(), &parser).unwrap()))
+    }
+
+    fn with_tree(tree: Arc<PassiveTree>) -> Self {
         let items = Arc::new(TestItems::new(tree.clone()));
         let spec = PassiveSpec::new(tree, Self::context(&items));
         Self { spec, items }

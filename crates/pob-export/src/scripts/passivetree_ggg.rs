@@ -14,7 +14,7 @@ use crate::dkjson;
 use crate::lua_lit::{Lit, LitTable};
 use crate::lua_util::{escape_ggg_string, num, round, sanitise_text, tonumber};
 
-const VERSION: &str = "0_5";
+const VERSION: &str = "1_0";
 const ATTRIBUTE_NODES: [f64; 3] = [26297.0, 14927.0, 57022.0];
 const ASSET_FILES: [&str; 5] = ["frame.json", "background.json", "skills.json", "mastery-effect-active.json", "group-background.json"];
 /// Replaced ascendancy -> the one replacing it.
@@ -205,6 +205,7 @@ impl Gen<'_> {
             ("group", get("group")),
             ("orbit", get("orbit")),
             ("skill", Lit::Num(node_id)),
+            ("stringId", get("id")),
             ("orbitIndex", get("orbitIndex")),
             ("icon", get("icon")),
             ("name", s(escape_ggg_string(field(node, "name").as_str().unwrap_or_default()))),
@@ -247,6 +248,7 @@ impl Gen<'_> {
             if jewel && blighted {
                 set(&mut f, "aliasPassiveSocket", if truthy(field(node, "id")) { get("id") } else { Lit::Nil });
                 set(&mut f, "noRadius", Lit::Bool(true));
+                set(&mut f, "sinister", Lit::Bool(true));
             }
             if blighted {
                 let o = overlay("BlightedNotableFrameAllocated", "BlightedNotableFrameCanAllocate", "BlightedNotableFrameUnallocated");
@@ -262,8 +264,18 @@ impl Gen<'_> {
             let text: Vec<String> = flavour.into_iter().map(lua_string).collect();
             set(&mut f, "flavourText", s(text.join("\\n")));
         }
-        if let Some(stats) = items_opt(field(node, "stats")).filter(|t| !t.is_empty()) {
-            set(&mut f, "stats", described(stats));
+        let stats = items(field(node, "stats"));
+        if stats.iter().any(|stat| lua_string(stat).starts_with("Body Armour grants ")) {
+            set(&mut f, "applyToArmour", Lit::Bool(true));
+        }
+        set(&mut f, "stats", described(stats));
+        if let Some(recipe) = items_opt(field(node, "recipe")) {
+            // Oils are named by item id: ConcentratedLiquidSuffering is Suffering.
+            let oils = recipe.into_iter().map(|oil| {
+                let id = lua_string(oil);
+                s(id.split_once("Liquid").map_or(id.as_str(), |(_, name)| name).to_string())
+            });
+            set(&mut f, "recipe", arr(oils));
         }
         f
     }
@@ -317,18 +329,25 @@ impl Gen<'_> {
         let in_count = edge_ids.len() as i64 - (ins + outs.len() as i64) + ins;
         let mut out = Vec::new();
         for (index, out_id) in outs.into_iter().enumerate() {
-            let slot = usize::try_from(in_count + index as i64).ok();
-            let edge_index = slot.and_then(|i| edge_ids.get(i)).and_then(|e| e.as_num()).map(|e| e as usize + 1);
-            let Some(&edge) = edge_index.and_then(|i| self.edges.get(i - 1)) else {
-                eprintln!("Edge index {} for {} from {} not found", index + 1, lua_string(out_id), num(node_id));
-                continue;
+            let edge = if *field(node, "edges") == Lit::Nil {
+                // Exports from 1.0 list only the curved connections, on the node they leave.
+                let to = lua_string(out_id);
+                items(field(node, "connections")).into_iter().rfind(|c| lua_string(field(c, "to")) == to).unwrap_or(&Lit::Nil)
+            } else {
+                let slot = usize::try_from(in_count + index as i64).ok();
+                let edge_index = slot.and_then(|i| edge_ids.get(i)).and_then(|e| e.as_num()).map(|e| e as usize + 1);
+                let Some(&edge) = edge_index.and_then(|i| self.edges.get(i - 1)) else {
+                    eprintln!("Edge index {} for {} from {} not found", index + 1, lua_string(out_id), num(node_id));
+                    continue;
+                };
+                let from = field(edge, "from");
+                let from_id = if from.as_str() == Some("root") { 0.0 } else { to_number(from) };
+                if from_id != node_id || field(edge, "to").as_num() != Some(to_number(out_id)) {
+                    eprintln!("Incorrect edge for {} {}", num(node_id), lua_string(out_id));
+                    return None;
+                }
+                edge
             };
-            let from = field(edge, "from");
-            let from_id = if from.as_str() == Some("root") { 0.0 } else { to_number(from) };
-            if from_id != node_id || field(edge, "to").as_num() != Some(to_number(out_id)) {
-                eprintln!("Incorrect edge for {} {}", num(node_id), lua_string(out_id));
-                return None;
-            }
             let target = self.node(out_id);
             if target.is_some_and(|t| *field(t, "id") == Lit::Nil) {
                 eprintln!("Ignoring Out NodeId {}", lua_string(out_id));

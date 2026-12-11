@@ -657,6 +657,8 @@ Item Level: 80
 	end)
 
 	it("weapon-set allocation paths around jewel sockets", function()
+		-- The 1.0 tree no longer paths through this socket
+		build.treeTab:ConvertToVersion("0_5", true)
 		local spec = build.spec
 		allocNode(spec, 56651, 0)
 		local socket = spec.nodes[60735]

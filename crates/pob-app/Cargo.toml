@@ -15,7 +15,7 @@ bcdec_rs = "0.2"
 dirs = "6"
 eframe = { version = "0.37", default-features = false, features = ["default_fonts", "wgpu", "clipboard"] }
 getrandom = "0.3"
-image = { version = "0.25", default-features = false, features = ["png", "tga"] }
+image = { version = "0.25", default-features = false, features = ["png", "tga", "webp"] }
 pob-build = { path = "../pob-build" }
 pob-calc = { path = "../pob-calc" }
 pob-core = { path = "../pob-core" }

@@ -87,7 +87,7 @@ mod tests {
         assert_eq!(validate_tree_version(false, Some((0, 4))), LATEST_TREE_VERSION, "0.04 lies below 0.1");
         assert_eq!(validate_tree_version(false, Some((0, 10))), "0_10");
         assert_eq!(validate_tree_version(false, Some((0, 50))), "0_50");
-        assert_eq!(validate_tree_version(false, Some((0, 51))), LATEST_TREE_VERSION);
+        assert_eq!(validate_tree_version(false, Some((1, 1))), LATEST_TREE_VERSION, "1.01 lies above 1.0");
         assert_eq!(validate_tree_version(true, None), format!("{LATEST_TREE_VERSION}_ruthless"));
     }
 

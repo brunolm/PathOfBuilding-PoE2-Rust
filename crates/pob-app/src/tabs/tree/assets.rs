@@ -1,4 +1,4 @@
-//! Tree artwork: the sprite catalog (`ddsMap` / `assets` of `PassiveTree.lua`) and a background
+//! Tree artwork: the sprite catalog (`ddsMap` / `assets` / `spriteMap` of `PassiveTree.lua`) and a background
 //! loader that decodes texture layers off the UI thread.
 
 use std::collections::HashMap;
@@ -22,6 +22,8 @@ pub struct Sheet {
     pub height: f32,
     /// Line connector art is tiled along the line.
     pub repeat: bool,
+    /// Decoded layers are halved until neither side exceeds this.
+    pub max_side: usize,
 }
 
 /// A named piece of art: a region of one layer of a sheet. `width`/`height` are the art's
@@ -53,6 +55,12 @@ impl Catalog {
     /// `asset_root` holds `Assets/`.
     pub fn load(tree_data: &Json, tree_dir: &Path, asset_root: &Path) -> Self {
         let mut catalog = Self { sheets: Vec::new(), sprites: HashMap::new() };
+        // Loaded first: `GetAssetByName` prefers `ddsMap` and `assets` names over `spriteMap` ones.
+        if let Some(sheets) = tree_data.get("spriteCoords").and_then(Json::as_object) {
+            for (file, frames) in sheets {
+                catalog.add_sprite_sheet(&tree_dir.join(file), frames);
+            }
+        }
         if let Some(assets) = tree_data.get("assets").and_then(Json::as_object) {
             for (name, files) in assets {
                 let Some(file) = files.get(0).and_then(Json::as_str) else { continue };
@@ -80,7 +88,7 @@ impl Catalog {
 
     fn add_png(&mut self, name: &str, path: &Path, repeat: bool) {
         let Ok((w, h)) = image::image_dimensions(path) else { return };
-        let sheet = self.sheet_index(Sheet { path: path.to_path_buf(), is_dds: false, width: w as f32, height: h as f32, repeat });
+        let sheet = self.sheet_index(Sheet { path: path.to_path_buf(), is_dds: false, width: w as f32, height: h as f32, repeat, max_side: MAX_LAYER_SIZE });
         let full = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
         self.sprites.insert(name.to_string(), Sprite { sheet, layer: 0, uv: full, width: w as f32, height: h as f32 });
     }
@@ -89,7 +97,7 @@ impl Catalog {
     fn add_dds_sheet(&mut self, path: &Path, file: &str, coords: &Json) {
         let Some((width, height)) = sheet_size_from_name(file) else { return };
         let Some(entries) = coords.as_object() else { return };
-        let sheet = self.sheet_index(Sheet { path: path.to_path_buf(), is_dds: true, width, height, repeat: false });
+        let sheet = self.sheet_index(Sheet { path: path.to_path_buf(), is_dds: true, width, height, repeat: false, max_side: MAX_LAYER_SIZE });
         for (name, coord) in entries {
             let sprite = match coord {
                 Json::Number(n) => {
@@ -104,6 +112,27 @@ impl Catalog {
                 _ => continue,
             };
             self.sprites.insert(name.clone(), sprite);
+        }
+    }
+
+    /// `spriteCoords`: `{ x, y, w, h }` regions of a packed image. The image is shrunk only as
+    /// far as its largest region needs to fit [`MAX_LAYER_SIZE`], so small icons keep their detail.
+    fn add_sprite_sheet(&mut self, path: &Path, frames: &Json) {
+        let Some(frames) = frames.as_object() else { return };
+        let Ok((w, h)) = image::image_dimensions(path) else { return };
+        let (width, height) = (w as f32, h as f32);
+        let coord = |frame: &Json, key: &str| frame.get(key).and_then(Json::as_f64).unwrap_or(0.0) as f32;
+        let mut largest = frames.values().map(|f| coord(f, "w").max(coord(f, "h"))).fold(0.0, f32::max) as usize;
+        let mut max_side = w.max(h) as usize;
+        while largest > MAX_LAYER_SIZE {
+            largest /= 2;
+            max_side /= 2;
+        }
+        let sheet = self.sheet_index(Sheet { path: path.to_path_buf(), is_dds: false, width, height, repeat: false, max_side });
+        for (name, frame) in frames {
+            let (x, y, w, h) = (coord(frame, "x"), coord(frame, "y"), coord(frame, "w"), coord(frame, "h"));
+            let uv = Rect::from_min_max(Pos2::new(x / width, y / height), Pos2::new((x + w) / width, (y + h) / height));
+            self.sprites.insert(name.clone(), Sprite { sheet, layer: 0, uv, width: w, height: h });
         }
     }
 
@@ -129,6 +158,7 @@ struct Request {
     layer: usize,
     path: PathBuf,
     is_dds: bool,
+    max_side: usize,
     /// Bytes per layer, to decode cheap art first.
     cost: f32,
 }
@@ -172,7 +202,7 @@ impl TextureCache {
             Some(_) => None,
             None => {
                 let sheet = &catalog.sheets[sprite.sheet];
-                let request = Request { sheet: sprite.sheet, layer: sprite.layer, path: sheet.path.clone(), is_dds: sheet.is_dds, cost: sheet.width * sheet.height };
+                let request = Request { sheet: sprite.sheet, layer: sprite.layer, path: sheet.path.clone(), is_dds: sheet.is_dds, max_side: sheet.max_side, cost: sheet.width * sheet.height };
                 self.slots.insert(key, if self.requests.send(request).is_ok() { Slot::Pending } else { Slot::Failed });
                 None
             }
@@ -217,7 +247,7 @@ fn decode_worker(requests: Receiver<Request>, results: Sender<Loaded>, ctx: egui
         }
         let cheapest = (0..queue.len()).min_by(|a, b| queue[*a].cost.total_cmp(&queue[*b].cost)).unwrap_or(0);
         let request = queue.swap_remove(cheapest);
-        let image = if request.is_dds { decode_dds_layer(&mut sheets, &request) } else { decode_png(&request.path) };
+        let image = if request.is_dds { decode_dds_layer(&mut sheets, &request) } else { decode_image(&request.path, request.max_side) };
         if results.send(Loaded { sheet: request.sheet, layer: request.layer, image }).is_err() {
             return;
         }
@@ -228,18 +258,22 @@ fn decode_worker(requests: Receiver<Request>, results: Sender<Loaded>, ctx: egui
 fn decode_dds_layer(sheets: &mut HashMap<PathBuf, Option<DdsArray>>, request: &Request) -> Option<ColorImage> {
     let array = sheets.entry(request.path.clone()).or_insert_with(|| DdsArray::load(&request.path).ok()).as_ref()?;
     let rgba = array.decode_layer(request.layer as u32)?;
-    Some(shrink(array.width as usize, array.height as usize, rgba))
+    Some(shrink(array.width as usize, array.height as usize, rgba, request.max_side))
 }
 
 pub(crate) fn decode_png(path: &Path) -> Option<ColorImage> {
-    let image = image::open(path).ok()?.to_rgba8();
-    let (w, h) = image.dimensions();
-    Some(shrink(w as usize, h as usize, image.into_raw()))
+    decode_image(path, MAX_LAYER_SIZE)
 }
 
-/// Halves the image (2x2 box filter) until it fits [`MAX_LAYER_SIZE`].
-fn shrink(mut w: usize, mut h: usize, mut rgba: Vec<u8>) -> ColorImage {
-    while w.max(h) > MAX_LAYER_SIZE && w >= 2 && h >= 2 {
+fn decode_image(path: &Path, max_side: usize) -> Option<ColorImage> {
+    let image = image::open(path).ok()?.to_rgba8();
+    let (w, h) = image.dimensions();
+    Some(shrink(w as usize, h as usize, image.into_raw(), max_side))
+}
+
+/// Halves the image (2x2 box filter) until neither side exceeds `max_side`.
+fn shrink(mut w: usize, mut h: usize, mut rgba: Vec<u8>, max_side: usize) -> ColorImage {
+    while w.max(h) > max_side && w >= 2 && h >= 2 {
         let (nw, nh) = (w / 2, h / 2);
         let mut out = vec![0u8; nw * nh * 4];
         for y in 0..nh {

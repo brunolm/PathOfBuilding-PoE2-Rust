@@ -527,14 +527,18 @@ fn weapon_set_allocation_cannot_originate_from_another_weapon_set_path() {
 
 #[test]
 fn weapon_set_allocation_paths_around_jewel_sockets() {
-    let mut b = TestBuild::new();
+    // The 1.0 tree no longer paths through this socket.
+    let mut b = TestBuild::with_version("0_5");
     alloc(&mut b.spec, 56651, 0);
     assert!(b.spec.nodes[&26432].path.as_ref().is_some_and(|p| p.contains(&60735)));
 
     alloc(&mut b.spec, 26432, 1);
 
     assert!(!b.spec.nodes[&60735].alloc);
-    assert_lua_alloc_summary(&b.spec, "__ps.allocNode(spec, 56651, 0) __ps.allocNode(spec, 26432, 1)");
+    assert_lua_alloc_summary(
+        &b.spec,
+        "build.treeTab:ConvertToVersion('0_5', true) spec = build.spec __ps.allocNode(spec, 56651, 0) __ps.allocNode(spec, 26432, 1)",
+    );
 }
 
 /// The spec's `allocNode(spec, nodeId, allocMode)`.

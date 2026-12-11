@@ -1,5 +1,5 @@
 local basePath = GetWorkDir() .. "/../TreeData/"
-local version = "0_5"
+local version = "1_0"
 local path = basePath .. version .. "/"
 local fileTree = path .. "tree.lua"
 
@@ -254,6 +254,7 @@ for id, node in pairsSortByKey(data.nodes) do
 		["group"] = node.group,
 		["orbit"] = node.orbit,
 		["skill"] = nodeId,
+		["stringId"] = node.id,
 		["orbitIndex"] = node.orbitIndex,
 		["icon"] = node.icon,
 		["name"] = escapeGGGString(node.name),
@@ -296,6 +297,7 @@ for id, node in pairsSortByKey(data.nodes) do
 		-- enable support for voices_jewel_slot[n] in GrantedPassiveSkills
 		nodeData["aliasPassiveSocket"] = node.isJewelSocket and node.isBlighted and node.id or nil
 		nodeData["noRadius"] = node.isJewelSocket and node.isBlighted and true or nil
+		nodeData["sinister"] = node.isJewelSocket and node.isBlighted and true or nil
 
 		if node.isBlighted then
 			nodeData["nodeOverlay"] = {
@@ -317,10 +319,19 @@ for id, node in pairsSortByKey(data.nodes) do
 		nodeData.flavourText = table.concat(node.flavourText, '\\n')
 	end
 	-- build node stats
-	if node.stats and #node.stats > 0 then
-		nodeData.stats = { }
-		for _, stat in ipairs(node.stats) do
-			table.insert(nodeData.stats, sanitiseText(escapeGGGString(stat)))
+	nodeData.stats = { }
+	for _, stat in ipairs(node.stats or { }) do
+		table.insert(nodeData.stats, sanitiseText(escapeGGGString(stat)))
+		if stat:find("^Body Armour grants ") then
+			nodeData["applyToArmour"] = true
+		end
+	end
+
+	-- build anoint recipe, named by the oils' short names (ConcentratedLiquidSuffering is Suffering)
+	if node.recipe then
+		nodeData.recipe = { }
+		for _, oil in ipairs(node.recipe) do
+			table.insert(nodeData.recipe, oil:match("Liquid(.+)$") or oil)
 		end
 	end
 
@@ -359,21 +370,32 @@ for id, node in pairsSortByKey(data.nodes) do
 	end
 
 	-- build connections
-	local lengthIn, lengthOut, lengthEdge = #node["in"], #node["out"], #node.edges
+	local lengthIn, lengthOut, lengthEdge = #node["in"], #node["out"], #(node.edges or { })
 	local nodeInCount = lengthEdge - (lengthIn + lengthOut) + lengthIn
 	for index, nodeIdOut in ipairs(node.out) do
-		local edgeIndex = node.edges[nodeInCount + index] + 1
-		local orbitDataSearch = data.edges[edgeIndex]
-		if orbitDataSearch == nil then
-			printf("Edge index " ..  index .. " for " .. nodeIdOut .. " from " .. nodeId .. " not found")
-			goto nextOrbit
-		end
+		local orbitDataSearch
+		if node.edges then
+			local edgeIndex = node.edges[nodeInCount + index] + 1
+			orbitDataSearch = data.edges[edgeIndex]
+			if orbitDataSearch == nil then
+				printf("Edge index " ..  index .. " for " .. nodeIdOut .. " from " .. nodeId .. " not found")
+				goto nextOrbit
+			end
 
-		local fromId = tonumber(orbitDataSearch.from == "root" and 0 or orbitDataSearch.from)
-		if fromId ~= nodeId or orbitDataSearch.to ~= tonumber(nodeIdOut) then
-			printf("Incorrect edge for " .. nodeId .. " " .. nodeIdOut )
-			printf(fromId.. " => " .. orbitDataSearch.to .. " = " .. edgeIndex .. " " .. index .. " " .. nodeInCount)
-			return
+			local fromId = tonumber(orbitDataSearch.from == "root" and 0 or orbitDataSearch.from)
+			if fromId ~= nodeId or orbitDataSearch.to ~= tonumber(nodeIdOut) then
+				printf("Incorrect edge for " .. nodeId .. " " .. nodeIdOut )
+				printf(fromId.. " => " .. orbitDataSearch.to .. " = " .. edgeIndex .. " " .. index .. " " .. nodeInCount)
+				return
+			end
+		else
+			-- Exports from 1.0 list only the curved connections, on the node they leave
+			orbitDataSearch = { }
+			for _, connection in ipairs(node.connections or { }) do
+				if tostring(connection.to) == nodeIdOut then
+					orbitDataSearch = connection
+				end
+			end
 		end
 
 		-- skip nodes that are not active
