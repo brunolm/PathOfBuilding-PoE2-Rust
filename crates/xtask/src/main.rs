@@ -4,8 +4,12 @@
 //!   standalone folder (default `<target dir>/dist/PathOfBuilding-PoE2`) with its
 //!   `manifest.xml`, and writes the release assets the updater reads beside it (the zip, its
 //!   `.sha256`, the published manifest); see `docs/standalone-layout.md`.
+//! - `test [--all] [--parity] [--base REV] [-- CARGO_TEST_ARGS]`: tests the packages that the
+//!   uncommitted changes (or the changes since the merge base with `REV`) affect, and the packages
+//!   that depend on them. Without `--parity` the Lua never runs; `--all` tests every package.
 
 mod dist;
+mod test;
 
 use std::path::{Path, PathBuf};
 
@@ -13,10 +17,11 @@ use anyhow::{Result, bail};
 
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let Some((task, rest)) = args.split_first() else { bail!("usage: cargo xtask dist [--out DIR] [--no-build]") };
+    let Some((task, rest)) = args.split_first() else { bail!("usage: cargo xtask <dist|test> [options]") };
     match task.as_str() {
         "dist" => run_dist(rest),
-        other => bail!("unknown task `{other}` (available: dist)"),
+        "test" => run_test(rest),
+        other => bail!("unknown task `{other}` (available: dist, test)"),
     }
 }
 
@@ -44,6 +49,27 @@ fn run_dist(args: &[String]) -> Result<()> {
     let published = dist::publish(&out)?;
     println!("{}: {} files\n{}\n{}", published.manifest.display(), published.files, published.zip.display(), published.checksum.display());
     Ok(())
+}
+
+fn run_test(args: &[String]) -> Result<()> {
+    let mut options = test::Options { all: false, parity: false, base: None, cargo_args: Vec::new() };
+    let mut iter = args.iter();
+    while let Some(arg) = iter.next() {
+        match arg.as_str() {
+            "--all" => options.all = true,
+            "--parity" => options.parity = true,
+            "--base" => {
+                let Some(rev) = iter.next() else { bail!("--base needs a revision") };
+                options.base = Some(rev.clone());
+            }
+            "--" => {
+                options.cargo_args = iter.cloned().collect();
+                break;
+            }
+            other => bail!("unknown option `{other}`"),
+        }
+    }
+    test::run(&repo_root(), &options)
 }
 
 fn repo_root() -> PathBuf {

@@ -50,6 +50,7 @@ fn eval_list(oracle: &Oracle, code: &str) -> Vec<Option<f64>> {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn area_and_radius_helpers_match_lua() {
     let oracle = oracle();
     load_helpers(&oracle);
@@ -82,6 +83,7 @@ fn area_and_radius_helpers_match_lua() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn hit_resist_and_hit_chance_match_lua() {
     let oracle = oracle();
     load_helpers(&oracle);
@@ -107,6 +109,7 @@ fn hit_resist_and_hit_chance_match_lua() {
 type CooldownCase = (&'static [(&'static str, ModType, f64)], Option<f64>, Option<f64>);
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn skill_cooldown_matches_lua() {
     let oracle = oracle();
     let cases: [CooldownCase; 5] = [

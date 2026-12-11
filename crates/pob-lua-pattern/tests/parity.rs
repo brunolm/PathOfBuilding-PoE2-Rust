@@ -169,6 +169,7 @@ fn rust_gsub_fn(s: &str, p: &str) -> String {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn matches_luajit_on_random_inputs() {
     std::panic::set_hook(Box::new(|_| {}));
     let lua = unsafe { Lua::unsafe_new() };

@@ -96,6 +96,7 @@ fn temp_dir() -> PathBuf {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn save_and_cancel_match_lua_settings() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let dir = temp_dir();

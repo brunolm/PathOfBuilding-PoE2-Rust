@@ -71,6 +71,7 @@ return { xml = xml, labels = labels }
 const EXPLODE_ARMOUR: &str = "Rarity: RARE\nDoom Shell\nLeather Vest\nEnemies you Kill have a 50% chance to Explode, dealing a quarter of their maximum Life as Fire Damage";
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn explode_source_labels_match_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     INCINERATE.make(&oracle);
@@ -89,6 +90,7 @@ struct Step {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn selector_changes_match_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     oracle.exec(LUA_NUM).unwrap();

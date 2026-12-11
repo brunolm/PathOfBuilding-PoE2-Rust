@@ -26,6 +26,7 @@ return { part = part, offset = bar.offset }
 const BARS: [(f32, f32, f32); 3] = [(200.0, 1000.0, 200.0), (300.0, 450.0, 296.0), (120.0, 5000.0, 116.0)];
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn clicks_match_scroll_bar_control() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let mut checked = 0;

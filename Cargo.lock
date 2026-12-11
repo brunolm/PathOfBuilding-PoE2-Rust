@@ -4625,6 +4625,7 @@ version = "0.25.0-beta.1"
 dependencies = [
  "anyhow",
  "pob-update",
+ "serde_json",
 ]
 
 [[package]]

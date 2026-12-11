@@ -85,6 +85,7 @@ fn chooses_and_changes_a_multiple_choice_variant_through_the_popup() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn distinguishes_variants_with_the_same_name() {
     let build = new_build();
     let options = variant_labels(&build.spec().node(15622).expect("variant node").base);
@@ -96,6 +97,7 @@ fn distinguishes_variants_with_the_same_name() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn shows_the_hovered_or_selected_variant_s_stats_in_the_dropdown_tooltip() {
     let build = new_build();
     let node = build.spec().node(16433).expect("Path Seeker").base.clone();
@@ -303,6 +305,7 @@ return { before = before, after = build:SaveDB("x") }
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn copy_tree_matches_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let xml = TestBuild { class_id: 6, spread: 15, groups: &[], near_keystone: false }.make(&oracle);
@@ -341,6 +344,7 @@ return out
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn power_stat_uses_minion_output_except_for_full_dps() {
     let table = |own: f64, minion: f64, stat: &str| {
         let mut m = Table::default();

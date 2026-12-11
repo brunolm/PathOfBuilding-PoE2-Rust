@@ -80,6 +80,7 @@ fn sorted(library: Library, filter: &SourceFilter, search: (&str, usize), mode: 
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn library_lists_and_stats_match_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let lua = oracle.lua();

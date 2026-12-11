@@ -25,21 +25,25 @@ return false
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn names_weapon_set_1_when_set_1_has_fewer_points_allocated() {
     assert_eq!(warning_for(&[1, 3]).as_deref(), Some("You have 2 Weapon set 1 passives available"));
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn names_weapon_set_2_when_set_2_has_fewer_points_allocated() {
     assert_eq!(warning_for(&[3, 1]).as_deref(), Some("You have 2 Weapon set 2 passives available"));
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn names_weapon_set_3_when_set_3_has_fewer_points_allocated() {
     assert_eq!(warning_for(&[3, 3, 1]).as_deref(), Some("You have 2 Weapon set 3 passives available"));
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn says_nothing_when_both_sets_have_the_same_number_allocated() {
     assert_eq!(warning_for(&[2, 2]), None);
 }

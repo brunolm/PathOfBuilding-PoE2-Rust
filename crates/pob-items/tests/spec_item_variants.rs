@@ -52,6 +52,7 @@ const UNGROUPED_RAW: &str = "
 // Versioned item variants
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn defaults_to_the_current_version_with_distinct_options_from_a_shared_pool() {
     let item = item(GROUPED_RAW);
     assert_eq!(item.version_list, Some(strings(&["Pre 0.4.0", "Current"])));
@@ -82,6 +83,7 @@ fn ignores_disabled_modifiers_in_the_selected_variant_groups() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn keeps_an_independent_variant_selection_when_versions_and_variants_exist() {
     let ctx = ctx();
     let mut item = item(UNGROUPED_RAW);
@@ -102,6 +104,7 @@ fn keeps_an_independent_variant_selection_when_versions_and_variants_exist() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn normalises_an_invalid_independent_variant_selection() {
     let raw = UNGROUPED_RAW.replace("Selected Variant: 2", "Selected Variant: 99");
     let mut item = item(&raw);
@@ -111,6 +114,7 @@ fn normalises_an_invalid_independent_variant_selection() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn keeps_ungrouped_variants_available_independently_of_version() {
     let raw = "
         Rarity: Unique
@@ -138,6 +142,7 @@ fn keeps_ungrouped_variants_available_independently_of_version() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn preserves_eligible_selections_and_replaces_unavailable_selections_when_changing_version() {
     let mut item = item(GROUPED_RAW);
     item.variant_group_selections = selections(&[(1, 3), (2, 2)]);
@@ -152,6 +157,7 @@ fn preserves_eligible_selections_and_replaces_unavailable_selections_when_changi
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn round_trips_selected_versions_groups_catalyst_tags_and_ranges() {
     let mut item = item(GROUPED_RAW);
     item.selected_version = Some(1);
@@ -171,6 +177,7 @@ fn round_trips_selected_versions_groups_catalyst_tags_and_ranges() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn preserves_selection_tags_on_each_line_of_a_multiline_modifier() {
     let raw = "
         Rarity: Unique
@@ -195,6 +202,7 @@ fn preserves_selection_tags_on_each_line_of_a_multiline_modifier() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn supports_groups_without_versions_and_sparse_group_ids() {
     let raw = "
         Rarity: Unique
@@ -220,6 +228,7 @@ fn supports_groups_without_versions_and_sparse_group_ids() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn supports_version_only_items_and_clamps_invalid_saved_versions() {
     let raw = "
         Rarity: Unique
@@ -241,6 +250,7 @@ fn supports_version_only_items_and_clamps_invalid_saved_versions() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn applies_the_selected_versions_modifier_magnitude_on_the_first_parse() {
     let raw = "
         Rarity: Unique
@@ -263,6 +273,7 @@ fn applies_the_selected_versions_modifier_magnitude_on_the_first_parse() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn selects_versioned_bases_and_preserves_their_tags_without_variants() {
     let raw = "
         Rarity: Unique
@@ -290,6 +301,7 @@ fn selects_versioned_bases_and_preserves_their_tags_without_variants() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn selects_grouped_bases_on_the_first_parse() {
     let raw = "
         Rarity: Unique
@@ -313,6 +325,7 @@ fn selects_grouped_bases_on_the_first_parse() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn selects_a_base_from_independent_version_and_variant_dimensions() {
     let raw = "
         Rarity: Unique
@@ -339,6 +352,7 @@ fn selects_a_base_from_independent_version_and_variant_dimensions() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn applies_grouped_rune_socket_overrides_on_the_first_parse() {
     let raw = "
         Rarity: Unique
@@ -363,6 +377,7 @@ fn applies_grouped_rune_socket_overrides_on_the_first_parse() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn keeps_controlled_metamorphosis_radius_independent_of_its_version() {
     let ctx = ctx();
     let raw = pob_data::global().uniques["jewel"]
@@ -393,6 +408,7 @@ fn keeps_controlled_metamorphosis_radius_independent_of_its_version() {
 // Base Variant selection (separate from mod variants)
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn requires_both_base_and_ordinary_mod_variant_selections_to_match() {
     let ctx = ctx();
     let raw = "
@@ -428,6 +444,7 @@ fn requires_both_base_and_ordinary_mod_variant_selections_to_match() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn selects_a_base_independently_from_an_independent_variant() {
     let ctx = ctx();
     let raw = "
@@ -478,6 +495,7 @@ fn selects_a_base_independently_from_an_independent_variant() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn selects_a_base_independently_from_the_selected_version() {
     let ctx = ctx();
     let raw = "
@@ -524,6 +542,7 @@ fn selects_a_base_independently_from_the_selected_version() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn selects_a_base_independently_from_grouped_variants() {
     let ctx = ctx();
     let raw = "
@@ -568,6 +587,7 @@ fn selects_a_base_independently_from_grouped_variants() {
 // unique database runeforging bases
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn adds_a_base_variant_for_each_runeforging_craft_of_the_items_base() {
     let ctx = ctx();
     let mut item = db_item(&ctx, "Apron of Emiran, Hermit Garb");
@@ -589,6 +609,7 @@ fn adds_a_base_variant_for_each_runeforging_craft_of_the_items_base() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn takes_the_craft_base_names_from_the_craft_data_instead_of_prefixing_the_original_base() {
     let ctx = ctx();
     let mut item = db_item(&ctx, "Voll's Protector, Plated Vestments");
@@ -653,6 +674,7 @@ fn leaves_bases_without_runeforging_crafts_alone() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn preserves_legacy_bases_when_switching_versions_and_crafting_choices() {
     let ctx = ctx();
     for (key, legacy, current) in [

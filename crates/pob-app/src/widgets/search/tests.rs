@@ -73,6 +73,7 @@ fn rust_json(info: &MatchInfo) -> Json {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn search_matches_lua_search_host() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     for ignore_order in [false, true] {

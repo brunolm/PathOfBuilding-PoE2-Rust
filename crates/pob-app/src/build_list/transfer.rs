@@ -142,6 +142,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
     fn can_move_matches_lua() {
         let oracle = pob_oracle::Oracle::boot(&pob_oracle::Oracle::repo_root()).expect("boot oracle");
         let entries = [folder("", "A"), folder("A/", "B"), folder("", "AB"), build("", "X"), build("A/", "Y")];

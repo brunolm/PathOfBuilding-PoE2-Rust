@@ -9,11 +9,14 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 pub use mlua;
 use mlua::{Lua, LuaSerdeExt, Value};
 
 static PROCESS_SETUP: OnceLock<Result<(), String>> = OnceLock::new();
+
+/// When set (to anything but `0`), every boot fails, so a Rust-only test run cannot reach the Lua.
+pub const FORBID_ENV: &str = "POB_ORACLE_FORBID";
 
 pub struct Oracle {
     lua: Lua,
@@ -31,6 +34,9 @@ impl Oracle {
     }
 
     fn boot_with(repo_root: &Path, prelude: &str) -> Result<Self> {
+        if std::env::var_os(FORBID_ENV).is_some_and(|v| !v.is_empty() && v != "0") {
+            bail!("{FORBID_ENV} is set: this test runs the Lua, so it needs `--features parity`");
+        }
         let src = repo_root.join("src");
         PROCESS_SETUP
             .get_or_init(|| {

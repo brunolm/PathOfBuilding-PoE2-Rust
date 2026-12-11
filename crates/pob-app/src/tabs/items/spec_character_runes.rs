@@ -49,6 +49,7 @@ fn only_lists_global_runes_that_can_be_socketed_in_chakra_slots() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn applies_a_global_armour_runes_mods_to_the_character() {
     let mut h = runes_on_character();
     let base = fire_res(&h);
@@ -57,6 +58,7 @@ fn applies_a_global_armour_runes_mods_to_the_character() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn shows_character_rune_attributes_in_the_sidebar_breakdown() {
     let mut h = runes_on_character();
     select_rune(&mut h, BOOTS, "Lesser Resolve Rune");
@@ -81,6 +83,7 @@ return build.calcsTab:GetMiscCalculator()({ repSlotName = "Helmet Rune #1", repR
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn calculates_a_hovered_character_rune_without_treating_it_as_an_item() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let lua = oracle.eval_json(LUA_HOVERED_RUNE).expect("Lua hover calc");
@@ -91,6 +94,7 @@ fn calculates_a_hovered_character_rune_without_treating_it_as_an_item() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn caches_hovered_rune_calculations_until_the_build_changes() {
     let mut h = runes_on_character();
     let ctx = item_context(&h.settings);
@@ -125,6 +129,7 @@ fn caches_hovered_rune_calculations_until_the_build_changes() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn selecting_none_applies_no_rune_mods() {
     let mut h = runes_on_character();
     let base = fire_res(&h);
@@ -135,6 +140,7 @@ fn selecting_none_applies_no_rune_mods() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn stacks_runes_from_independent_character_slots() {
     let mut h = runes_on_character();
     let base = fire_res(&h);
@@ -144,6 +150,7 @@ fn stacks_runes_from_independent_character_slots() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn restores_rune_selections_with_undo_and_redo() {
     let mut h = runes_on_character();
     select_rune(&mut h, HELMET, "Desert Rune");
@@ -155,6 +162,7 @@ fn restores_rune_selections_with_undo_and_redo() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn keeps_rune_selections_with_their_item_set() {
     let mut h = runes_on_character();
     select_rune(&mut h, HELMET, "Desert Rune");
@@ -169,6 +177,7 @@ fn keeps_rune_selections_with_their_item_set() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn saves_and_loads_character_rune_selections() {
     let mut h = runes_on_character();
     select_rune(&mut h, HELMET, "Desert Rune");
@@ -178,12 +187,14 @@ fn saves_and_loads_character_rune_selections() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn sets_the_socket_runes_on_character_flag_when_granted_by_a_mod() {
     assert!(!env_flags(&Harness::new().build).socket_runes_on_character);
     assert!(env_flags(&runes_on_character().build).socket_runes_on_character);
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn warns_when_a_limited_rune_exceeds_its_augment_limit() {
     let mut h = runes_on_character();
     select_rune(&mut h, "Body Armour Rune #1", "Craiceann's Rune of Warding");
@@ -192,6 +203,7 @@ fn warns_when_a_limited_rune_exceeds_its_augment_limit() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn groups_runes_that_share_a_named_augment_limit() {
     let mut h = runes_on_character();
     select_rune(&mut h, HELMET, "Legacy of Elevore");
@@ -200,6 +212,7 @@ fn groups_runes_that_share_a_named_augment_limit() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn does_not_group_unrelated_individually_limited_runes() {
     let mut h = runes_on_character();
     select_rune(&mut h, BOOTS, "Farrul's Rune of Grace");

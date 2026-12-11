@@ -62,6 +62,7 @@ return out
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn folder_history_matches_path_control() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let lua = lua_history(&oracle);
@@ -86,6 +87,7 @@ fn folder_history_matches_path_control() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn folder_order_matches_folder_list_sort() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let folders = [("Folder 10", 5.0), ("folder 2", 9.0), ("Alpha", 5.0), ("beta", 1.0), ("Folder 2", 9.0), ("zeta", 0.0)];

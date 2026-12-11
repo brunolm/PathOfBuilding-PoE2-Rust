@@ -14,6 +14,7 @@ const AURAS: TestBuild = TestBuild {
 const PLAIN: TestBuild = TestBuild { class_id: 6, spread: 25, groups: &["Label: Main\nShield Charge 15/0  1", "Raise Shield 15/0  1"], near_keystone: false };
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn buffs_save_like_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let dir = std::env::temp_dir().join(format!("pob-buffs-{}", std::process::id()));

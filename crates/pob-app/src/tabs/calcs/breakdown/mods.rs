@@ -412,6 +412,7 @@ return { xml = build:SaveDB("x"), mods = out }
     /// `CalcBreakdownControl` item rows: a jewel mod in a socket-containing node shows the
     /// tooltip for that socket; other item mods name their slot only.
     #[test]
+    #[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
     fn item_mods_carry_their_source_slot_like_lua() {
         let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
         let lua = oracle.eval_json(LUA_SOURCE_SLOTS).expect("Lua source slots");

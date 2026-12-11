@@ -120,6 +120,7 @@ return out
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn sections_match_calc_sections_module() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let lua = normalise(oracle.eval_json(LUA_SECTIONS).expect("dump CalcSections"));
@@ -132,6 +133,7 @@ fn sections_match_calc_sections_module() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn calcs_tab_matches_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let mut diffs = Vec::new();

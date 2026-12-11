@@ -72,6 +72,7 @@ fn ward_defence() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn title() {
     let raw = r#"
         Rarity: Rare
@@ -222,6 +223,7 @@ fn prefix_suffix() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn implicits() {
     let raw = rare(
         r#"
@@ -264,6 +266,7 @@ fn keeps_the_first_unsupported_mod_of_a_unique_without_an_implicits_line() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn pasted_separated_base_granted_skills_stay_implicit() {
     let spear_raw = r#"
         Item Class: Spears
@@ -413,6 +416,7 @@ fn crafted_affixes_matching_base_implicits_stay_explicit() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn pasted_affixes_matching_base_implicits_stay_explicit() {
     let raw = r#"
         Item Class: Crossbows
@@ -771,6 +775,7 @@ fn parses_text_without_armour_value_then_changes_quality_and_has_correct_final_a
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn magic_item() {
     let raw = r#"
                 Rarity: MAGIC
@@ -854,6 +859,7 @@ const SERLES_TRIUMPH_CANNON: &str = r#"
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn applies_named_rune_affix_capacity_on_the_first_parse() {
     let mut item = item(SERLES_TRIUMPH_CANNON);
     for pass in 0..2 {
@@ -901,6 +907,7 @@ fn removes_overflowing_serialized_craft_selections_and_clears_the_last_fracture(
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn keeps_overflowing_modifiers_from_an_advanced_copy_through_serialization() {
     let raw = r#"
         Item Class: Crossbows

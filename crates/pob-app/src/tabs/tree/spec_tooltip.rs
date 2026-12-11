@@ -163,6 +163,7 @@ return out
 "#;
 
     #[test]
+    #[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
     fn spec_tooltips_match_lua() {
         let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
         let xml = TestBuild { class_id: 1, spread: 15, groups: &["Spark 20/0  1"], near_keystone: false }.make(&oracle);

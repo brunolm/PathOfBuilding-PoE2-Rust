@@ -32,6 +32,7 @@ const GROUPS: [&str; 8] = [
 ];
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn exported_buffs_match_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     oracle.lua().globals().set("__groups", GROUPS.to_vec()).unwrap();

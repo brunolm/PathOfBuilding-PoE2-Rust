@@ -59,6 +59,7 @@ fn rows(lines: &[TextLine]) -> Json {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn help_and_changelog_match_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let root = Oracle::repo_root();

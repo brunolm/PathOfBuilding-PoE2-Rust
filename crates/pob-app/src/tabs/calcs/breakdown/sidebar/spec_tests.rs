@@ -24,6 +24,7 @@ use common::Case;
 const DEX_CLASS: u32 = 2;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn only_underlines_sidebar_stats_with_a_visible_breakdown() {
     let (state, rows) = build(Case { groups: vec!["Fireball 20/0  1".into()], ..Case::default() });
     let env = state.env.as_ref().expect("calculated");
@@ -56,6 +57,7 @@ fn links_resource_sidebar_stats_to_their_breakdowns() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn shows_a_breakdown_for_life_reserved_by_a_modifier() {
     let (state, rows) = build(Case { items: vec!["New Item\nGold Ring\nReserves 25% of Life".into()], ..Case::default() });
     let line = sidebar_line(&rows, "Unreserved Life");
@@ -64,6 +66,7 @@ fn shows_a_breakdown_for_life_reserved_by_a_modifier() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn uses_aggregate_breakdowns_for_dual_wield_attacks() {
     let (state, rows) = build(Case {
         groups: vec!["skillId:MeleeMaceMacePlayer Mace Strike 20/0  1".into()],
@@ -89,6 +92,7 @@ fn uses_aggregate_breakdowns_for_dual_wield_attacks() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn uses_off_hand_breakdowns_for_shield_attacks() {
     let case = |block: Option<u32>| Case {
         groups: vec!["Shield Wall 20/0  1".into()],

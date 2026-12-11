@@ -111,6 +111,7 @@ return { xml = build:SaveDB("x"), loadouts = loadouts, files = files, errors = e
 "#;
 
     #[test]
+    #[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
     fn exports_every_loadout_like_lua() {
         let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
         let root = std::env::temp_dir().join(format!("pob-loadouts-{}", std::process::id()));

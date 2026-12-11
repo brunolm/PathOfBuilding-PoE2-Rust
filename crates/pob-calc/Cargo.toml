@@ -15,3 +15,11 @@ pob-tree = { path = "../pob-tree" }
 [dev-dependencies]
 pob-oracle = { path = "../pob-oracle" }
 serde_json.workspace = true
+
+[features]
+# Builds and runs the tests that compare against the Lua (pob-oracle).
+parity = []
+
+[[test]]
+name = "mod_store_parity"
+required-features = ["parity"]

@@ -113,6 +113,7 @@ fn augments_identifies_socket_bound_runes() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn augments_uses_variant_socket_types_for_valid_augments() {
     let ctx = ctx();
     for raw in unique_raws(&[("belt", 6), ("body", 1)]) {
@@ -139,6 +140,7 @@ fn augments_restricts_augments_that_cannot_be_socketed_in_unique_items() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn augments_restricts_augments_that_cannot_be_socketed_in_jewellery() {
     let ctx = ctx();
     let raw = &unique_raws(&[("belt", 6)])[0];
@@ -152,6 +154,7 @@ fn augments_restricts_augments_that_cannot_be_socketed_in_jewellery() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn augments_refreshes_valid_augments_when_the_item_variant_changes() {
     let ctx = ctx();
     let raw = &unique_raws(&[("body", 1)])[0];
@@ -230,6 +233,7 @@ This item gains bonuses from Socketed Items as though it was a Body Armour \u{20
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn augments_deduplicates_valid_augments_by_socketed_item_name() {
     let ctx = ctx();
     let raw = &unique_raws(&[("body", 1)])[0];

@@ -183,6 +183,7 @@ mod tests {
     use pob_oracle::Oracle;
 
     #[test]
+    #[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
     fn class_order_matches_update_class_dropdowns() {
         let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
         oracle.new_build().expect("new build");

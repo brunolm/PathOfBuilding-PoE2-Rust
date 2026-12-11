@@ -4,5 +4,6 @@
 LUA_LIB_NAME = "lua51"
 
 [alias]
-# `cargo xtask dist`: assemble the standalone release folder (crates/xtask).
+# `cargo xtask dist`: assemble the standalone release folder; `cargo xtask test`: test what
+# the changes affect, in Rust only unless `--parity` (crates/xtask).
 xtask = "run --quiet --package xtask --"

@@ -38,6 +38,7 @@ return rows
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn summary_rows_match_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let builds: Vec<(&str, String)> = [("spark", SPARK), ("shield charge", SHIELD_CHARGE), ("minions", MINIONS)].into_iter().map(|(n, b)| (n, b.make(&oracle))).collect();
@@ -93,6 +94,7 @@ return out
 /// `CompareEntry:SyncCalcsSkillSelection` on load: a build saved with its Calcs selection on
 /// another group starts on its main skill, with that skill's part, stage and minion choices.
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn compared_build_calcs_selection_follows_its_main_skill() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let xml = MINIONS.make(&oracle);

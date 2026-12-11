@@ -108,6 +108,7 @@ fn matches_a_descriptor_with_an_indexed_group_and_no_canonical_stat_flag() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn spec_lines_match_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     oracle.lua().globals().set("__spec_lines", serde_json::to_string(&SPEC_LINES).unwrap()).unwrap();

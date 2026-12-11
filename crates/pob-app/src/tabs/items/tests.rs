@@ -68,6 +68,7 @@ return { xml = build:SaveDB("x"), tips = tips, order = items.itemOrderList, raws
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn item_tooltips_match_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     item_dbs_blocking();
@@ -142,6 +143,7 @@ return build:SaveDB("x")
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn item_and_set_edits_save_like_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let raws = [
@@ -223,6 +225,7 @@ return { before = before, after = items.displayItem:BuildRaw(), xml = build:Save
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn custom_mod_remove_copies_the_anoint_like_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let lua = oracle.eval_json(LUA_REMOVE_CUSTOM_MOD).expect("Lua remove");
@@ -262,6 +265,7 @@ return build:SaveDB("x")
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn saving_a_deleted_display_item_drops_it_like_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let raws = ["Rarity: RARE\nParity Ring\nEmerald Ring\n--\n+40 to maximum Life", "Rarity: RARE\nParity Belt\nWide Belt\n--\n+60 to maximum Life"];
@@ -318,6 +322,7 @@ return { xml = build:SaveDB("x"), id = id, lines = lines }
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn phylactery_socket_scales_jewel_lines_like_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let lua = oracle.eval_json(LUA_PHYLACTERY_TOOLTIP).expect("Lua tooltip");

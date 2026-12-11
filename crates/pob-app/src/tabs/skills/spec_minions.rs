@@ -47,6 +47,7 @@ fn uses_granted_effect_minion_list_when_active_skill_minion_list_is_missing() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn populates_minion_skill_list_and_ui_controls_after_full_on_frame_cycle() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let lua = oracle.eval_json(LUA_SNIPER_CONTROLS).expect("Lua build");

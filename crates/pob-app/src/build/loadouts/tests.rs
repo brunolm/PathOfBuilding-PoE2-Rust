@@ -50,6 +50,7 @@ return out
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn sync_and_selection_match_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let globals = oracle.lua().globals();
@@ -127,6 +128,7 @@ return out
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn reorder_matches_lua() {
     use pob_build::loadouts::Loadouts;
 

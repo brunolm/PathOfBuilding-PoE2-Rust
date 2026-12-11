@@ -46,6 +46,7 @@ return { xml = build:SaveDB("x"), sockets = sockets, items = #items.itemOrderLis
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn socket_right_click_focuses_the_slot_like_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     item_dbs_blocking();

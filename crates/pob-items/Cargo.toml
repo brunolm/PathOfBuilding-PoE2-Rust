@@ -15,3 +15,19 @@ pob-lua-pattern = { path = "../pob-lua-pattern" }
 pob-modparser = { path = "../pob-modparser" }
 pob-oracle = { path = "../pob-oracle" }
 serde_json.workspace = true
+
+[features]
+# Builds and runs the tests that compare against the Lua (pob-oracle).
+parity = []
+
+[[test]]
+name = "item_parity"
+required-features = ["parity"]
+
+[[test]]
+name = "spec_socketables"
+required-features = ["parity"]
+
+[[test]]
+name = "spec_unique_variant_export"
+required-features = ["parity"]

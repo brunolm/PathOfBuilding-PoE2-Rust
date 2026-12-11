@@ -13,3 +13,11 @@ pob-lua-pattern = { path = "../pob-lua-pattern" }
 [dev-dependencies]
 pob-oracle = { path = "../pob-oracle" }
 serde_json.workspace = true
+
+[features]
+# Builds and runs the tests that compare against the Lua (pob-oracle).
+parity = []
+
+[[test]]
+name = "parity"
+required-features = ["parity"]

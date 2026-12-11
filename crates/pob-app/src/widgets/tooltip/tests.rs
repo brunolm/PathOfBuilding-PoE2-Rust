@@ -126,6 +126,7 @@ return { w = w, h = h, columns = columns, maxHeight = maxHeight, extra = extra, 
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn columns_match_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let mut column_counts = Vec::new();

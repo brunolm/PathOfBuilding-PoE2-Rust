@@ -39,3 +39,7 @@ windows-sys = { version = "0.61", features = ["Win32_Storage_CloudFilters"] }
 
 [dev-dependencies]
 pob-oracle = { path = "../pob-oracle" }
+
+[features]
+# Builds and runs the tests that compare against the Lua (pob-oracle).
+parity = []

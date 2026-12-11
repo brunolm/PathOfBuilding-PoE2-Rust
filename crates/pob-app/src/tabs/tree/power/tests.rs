@@ -64,6 +64,7 @@ return { nodes = nodes, clusters = clusters, max = max, pending = pending, pendi
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn node_power_matches_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     oracle.exec(LUA_NUM).unwrap();
@@ -165,6 +166,7 @@ fn compare_report(label: &str, got: &[super::report::ReportRow], want: &Json) {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn power_stat_list_matches_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let lua = oracle

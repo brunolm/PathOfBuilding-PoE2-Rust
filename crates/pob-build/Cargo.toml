@@ -19,3 +19,15 @@ serde_json.workspace = true
 [dev-dependencies]
 pob-oracle = { path = "../pob-oracle" }
 pob-modparser = { path = "../pob-modparser" }
+
+[features]
+# Builds and runs the tests that compare against the Lua (pob-oracle).
+parity = []
+
+[[test]]
+name = "config_parity"
+required-features = ["parity"]
+
+[[test]]
+name = "skills_parity"
+required-features = ["parity"]

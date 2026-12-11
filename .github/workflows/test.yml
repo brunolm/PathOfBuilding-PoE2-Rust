@@ -12,7 +12,8 @@ concurrency:
 
 jobs:
   # The parity tests run the Lua in src/ through pob-oracle, which links runtime/lua51.dll, so
-  # the suite runs on Windows. Shards are packages grouped to take about the same time.
+  # the suite runs on Windows. Shards are packages grouped to take about the same time; each
+  # enables the `parity` feature of its packages that have one, so the Lua parity tests run too.
   test:
     name: test (${{ matrix.name }})
     runs-on: windows-latest
@@ -23,15 +24,20 @@ jobs:
         include:
           - name: items
             packages: -p pob-items
+            features: pob-items/parity
           - name: app
             packages: -p pob-app
+            features: pob-app/parity
           - name: engine and tree
             packages: -p pob-engine -p pob-tree
+            features: pob-engine/parity,pob-tree/parity
           - name: others
             packages: >-
               -p pob-build -p pob-calc -p pob-cli -p pob-compare -p pob-core -p pob-data
               -p pob-export -p pob-lua-pattern -p pob-modparser -p pob-oracle -p pob-trade
               -p pob-update -p xtask
+            features: >-
+              pob-build/parity,pob-calc/parity,pob-cli/parity,pob-core/parity,pob-data/parity,pob-export/parity,pob-lua-pattern/parity,pob-modparser/parity,pob-trade/parity
     env:
       CARGO_TERM_COLOR: always
       CARGO_INCREMENTAL: 0
@@ -52,20 +58,25 @@ jobs:
         run: Join-Path $env:GITHUB_WORKSPACE runtime >> $env:GITHUB_PATH
 
       - name: Build
-        run: cargo test --release --no-run ${{ matrix.packages }}
+        run: cargo test --release --no-run ${{ matrix.packages }} --features ${{ matrix.features }}
 
       - name: Test
-        run: cargo test --release --no-fail-fast ${{ matrix.packages }}
+        run: cargo test --release --no-fail-fast ${{ matrix.packages }} --features ${{ matrix.features }}
 
   # A shard list that misses a package would silently stop testing it.
   shards-cover-workspace:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Every workspace package is in a shard
+      - name: Every workspace package is in a shard, with its parity tests
         shell: pwsh
         run: |
-          $members = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages.name
-          $sharded = [regex]::Matches((Get-Content .github/workflows/test.yml -Raw), '-p ([\w-]+)') | ForEach-Object { $_.Groups[1].Value }
-          $missing = $members | Where-Object { $_ -notin $sharded }
+          $packages = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages
+          $workflow = Get-Content .github/workflows/test.yml -Raw
+          $sharded = [regex]::Matches($workflow, '-p ([\w-]+)') | ForEach-Object { $_.Groups[1].Value }
+          $missing = $packages.name | Where-Object { $_ -notin $sharded }
           if ($missing) { throw "Packages in no test shard: $($missing -join ', ')" }
+          $enabled = [regex]::Matches($workflow, '([\w-]+)/parity') | ForEach-Object { $_.Groups[1].Value }
+          $withParity = $packages | Where-Object { $_.features.PSObject.Properties.Name -contains 'parity' } | ForEach-Object name
+          $unrun = $withParity | Where-Object { $_ -notin $enabled }
+          if ($unrun) { throw "Parity tests no shard runs: $($unrun -join ', ')" }

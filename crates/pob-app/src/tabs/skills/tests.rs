@@ -79,6 +79,7 @@ const CASES: [Case; 3] = [
 ];
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn gem_tooltips_match_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let settings = Settings::default();
@@ -136,6 +137,7 @@ const NOTES: [&str; 2] = [
 ];
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn minion_reservation_and_gem_notes_match_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let settings = Settings::default();
@@ -158,6 +160,7 @@ fn minion_reservation_and_gem_notes_match_lua() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn gem_search_lists_match_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let case = &CASES[0];
@@ -202,6 +205,7 @@ fn gem_search_lists_match_lua() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn gem_dps_sort_matches_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let case = Case { name: "dps sort", class_id: 7, groups: &["Label: Main\nSpark 20/0  1"] };
@@ -249,6 +253,7 @@ fn gem_dps_sort_matches_lua() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn edits_save_the_same_skills_as_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let case = &CASES[0];
@@ -324,6 +329,7 @@ fn edits_save_the_same_skills_as_lua() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn skill_sets_and_undo_round_trip() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     make_lua_build(&oracle, &CASES[0]);
@@ -357,6 +363,7 @@ fn skill_sets_and_undo_round_trip() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn copied_groups_paste_back() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     make_lua_build(&oracle, &CASES[0]);
@@ -513,6 +520,7 @@ return { xml = build:SaveDB("x"), sets = sets }
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn weapon_set_reconciliation_matches_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let groups = ["Lightning Arrow 20/0  1", "Spark 20/0  1", "Boneshatter 12/0  1", "Label: Both\nIce Nova 15/0  1"];
@@ -548,6 +556,7 @@ return labels
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn minion_selector_lists_match_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let cases = [
@@ -594,6 +603,7 @@ return steps
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn gem_field_previews_and_cancels_like_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let case = &CASES[0];
@@ -663,6 +673,7 @@ return out
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn tree_granted_skill_tooltips_match_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let case = Case { name: "tree skills", class_id: 1, groups: &["Spark 20/0  1"] };

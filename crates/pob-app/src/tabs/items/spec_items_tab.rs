@@ -61,6 +61,7 @@ return build:SaveDB("x")
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn compares_weapons_in_the_skills_assigned_set_with_both_following_the_items_tab() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let cases = [(true, true, false, "Weapon 1"), (true, true, true, "Weapon 1 Swap"), (true, false, true, "Weapon 1"), (false, true, false, "Weapon 1 Swap")];

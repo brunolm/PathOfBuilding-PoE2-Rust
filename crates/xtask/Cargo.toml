@@ -9,3 +9,4 @@ publish = false
 [dependencies]
 anyhow.workspace = true
 pob-update = { path = "../pob-update" }
+serde_json.workspace = true

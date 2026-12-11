@@ -180,6 +180,7 @@ fn load_lua_mods(oracle: &Oracle, fixture: &Fixture) {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn row_filters_and_cell_text_match_lua() {
     let fixture = Fixture::new("filter");
     let mut browser = fixture.browser();
@@ -263,6 +264,7 @@ fn sorting_puts_blanks_last_and_toggles() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn spec_edits_save_like_lua() {
     let fixture = Fixture::new("edit");
     let mut browser = fixture.browser();
@@ -340,6 +342,7 @@ fn spec_lua_round_trips() {
 
 /// The whole spec through Lua's writer and through `SpecDoc`, unchanged.
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn spec_lua_saves_like_lua() {
     let root = Oracle::repo_root();
     let dir = std::env::temp_dir().join(format!("pob-export-spec-save-{}", std::process::id()));

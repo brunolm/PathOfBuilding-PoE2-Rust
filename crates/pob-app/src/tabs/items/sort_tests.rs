@@ -127,6 +127,7 @@ fn mod_sort(label: &str) -> usize {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn stat_sorted_lists_match_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let dbs = item_dbs_blocking();

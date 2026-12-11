@@ -20,6 +20,7 @@ return texts
 
 /// `maxWidth = 12` leaves no room past the padding, so every word starts a line.
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn reapplies_rgb_colours_to_lines_wrapped_by_add_line() {
     let mut sheet = Sheet::default();
     let measure = |size: f32, _: Font, text: &str| text.len() as f32 * size / 2.0;

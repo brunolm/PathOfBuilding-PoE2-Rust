@@ -13,6 +13,7 @@ static ORACLE: OnceLock<Mutex<Oracle>> = OnceLock::new();
 
 /// `TestDefence_spec.lua` "converts total energy shield modifiers to mana".
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn defence_converts_total_energy_shield_modifiers_to_mana() {
     let xml = saved_build(
         r#"build.configTab.input.customMods = "Convert 100% of maximum Energy Shield to maximum Mana\n100% increased maximum Mana"
@@ -39,6 +40,7 @@ fn defence_converts_total_energy_shield_modifiers_to_mana() {
 /// `TestSkills_spec.lua` "evaluates GemTag mod tags against active skill gem tags". The
 /// Lua cfg's `skillGem = { tags = { <tag> = true } }` is a gem with that one tag.
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn skills_evaluates_gem_tag_mod_tags_against_active_skill_gem_tags() {
     let build = pob_engine::load_build(&saved_build("runCallback(\"OnFrame\")")).unwrap();
     let env = pob_calc::calcs::build_output(&build, Mode::Main);
@@ -77,6 +79,7 @@ fn item_mods_negative_limit_mods_after_scaling() {
 /// environment with spec-added Armour and Damage per Armour mods, then one built from the
 /// cached databases with every acceleration flag, give the same Armour and DPS.
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn skills_keeps_virtuous_armour_scaling_during_full_dps_loop() {
     let lua = lua_case(
         r#"newBuild()
@@ -146,6 +149,7 @@ fn skills_keeps_virtuous_armour_scaling_during_full_dps_loop() {
 /// of a set 1 and a set 2 group. The spec also bounds the Lua `initEnv` calls (at most 4);
 /// the Rust Full DPS builds one environment per weapon set it evaluates.
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn skills_bounds_environment_setup_work_for_cross_set_full_dps() {
     let lua = lua_case(
         r#"newBuild()
@@ -184,6 +188,7 @@ fn skills_bounds_environment_setup_work_for_cross_set_full_dps() {
 /// the main skill in set 2 and the Items tab on set 1, the Both group's Full DPS pass runs
 /// in set 1. Rust Full DPS evaluates each group in its `usingSkillSet` environment.
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn skills_evaluates_both_full_dps_groups_in_the_items_tab_weapon_set() {
     let lua = lua_case(
         r#"newBuild()

@@ -22,3 +22,15 @@ serde_json.workspace = true
 
 [dev-dependencies]
 pob-oracle = { path = "../pob-oracle" }
+
+[features]
+# Builds and runs the tests that compare against the Lua (pob-oracle).
+parity = []
+
+[[test]]
+name = "generator_parity"
+required-features = ["parity"]
+
+[[test]]
+name = "trade_hash_parity"
+required-features = ["parity"]

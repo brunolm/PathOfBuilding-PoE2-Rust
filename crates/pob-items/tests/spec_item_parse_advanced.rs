@@ -85,6 +85,7 @@ fn resets_line_postfix() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn parses_vaaled_catalyst() {
     let raw = rare(
         r#"
@@ -120,6 +121,7 @@ fn parses_vaaled_catalyst_within_range() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn applies_base_and_catalyst_quality_to_grasping_mail_ring_mods() {
     let raw = rare(
         r#"

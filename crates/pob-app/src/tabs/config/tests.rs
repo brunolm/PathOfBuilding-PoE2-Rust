@@ -88,6 +88,7 @@ const CASES: [Case; 3] = [
 const FILTERS: [(&str, bool); 3] = [("", false), ("", true), ("life", false)];
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn shown_and_enabled_options_match_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     for case in &CASES {
@@ -126,6 +127,7 @@ fn shown_and_enabled_options_match_lua() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn invalid_options_stay_visible_and_preset_locks_damage_type() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let case = &CASES[0];
@@ -140,6 +142,7 @@ fn invalid_options_stay_visible_and_preset_locks_damage_type() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn edits_save_the_same_config_as_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let case = Case { name: "config edits", class_id: 7, groups: &["Spark 20/0  1"], inputs: &[] };
@@ -220,6 +223,7 @@ fn undo_restores_inputs_and_recalculates() {
 /// Item mods are deduplicated by group in `pairs` order, which Lua leaves unspecified, so
 /// only the tree lines are compared exactly.
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn mod_browser_lists_the_lua_modifiers() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     oracle.new_build().expect("new build");

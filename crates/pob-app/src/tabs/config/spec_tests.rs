@@ -97,6 +97,7 @@ const SCENARIOS: [Scenario; 9] = [
 ];
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn condition_sources_match_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     for scenario in &SCENARIOS {

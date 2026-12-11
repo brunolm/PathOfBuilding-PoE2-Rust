@@ -94,6 +94,7 @@ return { inc = inc, nodes = result }
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn node_stat_lines_match_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let cases = [("hulking form", true, None), ("time-lost", false, Some(TIME_LOST)), ("hulking form and time-lost", true, Some(TIME_LOST)), ("time-lost notable", false, Some(TIME_LOST_NOTABLE))];

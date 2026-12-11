@@ -82,6 +82,7 @@ return { player = actor(env.player), minion = actor(env.minion), rows = rows, wa
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn stat_rows_match_lua_stat_box() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let cases: [(&str, u32, &[&str]); 3] = [

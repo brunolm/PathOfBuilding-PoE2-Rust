@@ -19,3 +19,107 @@ serde_json.workspace = true
 
 [dev-dependencies]
 pob-oracle = { path = "../pob-oracle" }
+
+[features]
+# Builds and runs the tests that compare against the Lua (pob-oracle).
+parity = []
+
+[[test]]
+name = "init_env_parity"
+required-features = ["parity"]
+
+[[test]]
+name = "offence_parity"
+required-features = ["parity"]
+
+[[test]]
+name = "perform_parity"
+required-features = ["parity"]
+
+[[test]]
+name = "radius_jewel_parity"
+required-features = ["parity"]
+
+[[test]]
+name = "spec_ailments"
+required-features = ["parity"]
+
+[[test]]
+name = "spec_attacks"
+required-features = ["parity"]
+
+[[test]]
+name = "spec_birthed_reservation"
+required-features = ["parity"]
+
+[[test]]
+name = "spec_combat_state_conditions"
+required-features = ["parity"]
+
+[[test]]
+name = "spec_debuffs"
+required-features = ["parity"]
+
+[[test]]
+name = "spec_defence"
+required-features = ["parity"]
+
+[[test]]
+name = "spec_facebreaker"
+required-features = ["parity"]
+
+[[test]]
+name = "spec_full_dps_cache"
+required-features = ["parity"]
+
+[[test]]
+name = "spec_gem_group_count"
+required-features = ["parity"]
+
+[[test]]
+name = "spec_idolatry"
+required-features = ["parity"]
+
+[[test]]
+name = "spec_item_mods"
+required-features = ["parity"]
+
+[[test]]
+name = "spec_item_parse"
+required-features = ["parity"]
+
+[[test]]
+name = "spec_leech"
+required-features = ["parity"]
+
+[[test]]
+name = "spec_minion_rage"
+required-features = ["parity"]
+
+[[test]]
+name = "spec_misc_calculator"
+required-features = ["parity"]
+
+[[test]]
+name = "spec_offence"
+required-features = ["parity"]
+
+[[test]]
+name = "spec_passive_conditions"
+required-features = ["parity"]
+
+[[test]]
+name = "spec_passive_spec"
+required-features = ["parity"]
+
+[[test]]
+name = "spec_skills"
+required-features = ["parity"]
+
+[[test]]
+name = "spec_triggers"
+required-features = ["parity"]
+
+[[test]]
+name = "unconnected_jewel_parity"
+required-features = ["parity"]

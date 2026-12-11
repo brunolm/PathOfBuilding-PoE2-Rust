@@ -378,6 +378,7 @@ return { before = before, flag = control.dpsBuildFlag, options = sortCache.fastC
 /// gems, so their values depend on the `pairs` order of the gem table; the queue itself,
 /// the options and the base DPS are what the sort starts from.
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn queues_dps_sorting_with_poe2_s_fast_calculation_options() {
     let oracle = pob_oracle::Oracle::boot(&pob_oracle::Oracle::repo_root()).expect("boot oracle");
     let lua = oracle.eval_json(LUA_FOCUSED_SORT).expect("Lua sort");

@@ -138,6 +138,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
     fn match_or_pattern_matches_lua() {
         let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
         let subjects = ["10% increased fire damage", "+5% to cold resistance", "life regeneration rate", "minion damage", "spell critical hit chance"];

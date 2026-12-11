@@ -58,6 +58,7 @@ return build:SaveDB("x")
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn lua_builds_round_trip() {
     let oracle = oracle();
     for case in cases(&oracle) {

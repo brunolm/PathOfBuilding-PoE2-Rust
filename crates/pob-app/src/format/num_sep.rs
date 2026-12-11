@@ -83,6 +83,7 @@ mod tests {
     ];
 
     #[test]
+    #[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
     fn matches_lua_format_num_sep() {
         let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
         let settings = [

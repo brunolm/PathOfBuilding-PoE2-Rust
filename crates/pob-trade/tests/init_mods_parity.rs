@@ -71,6 +71,7 @@ impl Transport for FixtureTransport {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn init_mods_matches_lua() {
     let stats = parse_stats(FIXTURE).expect("fixture parses");
     let rust = generate(&stats, pob_data::global());

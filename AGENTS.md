@@ -7,7 +7,7 @@ This repository holds two implementations of Path of Building for Path of Exile 
 - `crates/`: the Rust port. `data/` holds the JSON the crates load, generated from the Lua data modules.
 
 The Lua is the specification. A Rust change is correct when it gives the Lua's numbers, text and
-behaviour; tests run the Lua headlessly (`crates/pob-oracle`) and compare against it.
+behaviour; the parity tests run the Lua headlessly (`crates/pob-oracle`) and compare against it.
 
 ## External sources
 
@@ -103,7 +103,8 @@ assertions. Each value is also compared with the Lua's, so a case fails when the
 no Rust value. `rust_calcs.lua` holds the hooks that swap in Rust results; a case that reads something without a
 hook needs a new one.
 
-Register a case in the `crates/pob-engine/tests/spec_<topic>.rs` file for its spec file:
+Register a case in the `crates/pob-engine/tests/spec_<topic>.rs` file for its spec file (a new file also needs a
+`[[test]]` entry with `required-features = ["parity"]` in `crates/pob-engine/Cargo.toml`):
 
 ```rust
 spec_harness::spec_cases! { "TestOffence_spec.lua";
@@ -120,10 +121,19 @@ it natively and keep the case name in the test name.
 ## Checks
 
 ```powershell
-cargo build --release --workspace
-cargo test --release --workspace --no-fail-fast
+cargo xtask test                       # Rust tests of the packages the uncommitted changes affect
+cargo xtask test --base origin/dev     # ... the changes since the merge base with origin/dev
+cargo xtask test --all                 # every package, Rust only (about 80 s once built)
+cargo xtask test --parity [--all]      # also the Lua parity tests (about an hour for --all)
 target/release/pob-compare.exe --quiet <build.xml or folder>
 ```
+
+- Tests that run the Lua build and run only with a package's `parity` feature: whole test files through
+  `required-features = ["parity"]` in the package's `Cargo.toml`, single tests through
+  `#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]`. A new test that
+  boots the oracle needs one of the two. `cargo xtask test` sets `POB_ORACLE_FORBID`, which makes every oracle
+  boot fail, so an ungated Lua test fails instead of running the Lua.
+- CI (`.github/workflows/test.yml`) runs every package with its parity tests.
 
 - `pob-compare` compares the Lua `mainOutput` of real builds with `pob-cli calc --json`. Run it on a varied set
   of builds after calculation changes; minion output is not compared.

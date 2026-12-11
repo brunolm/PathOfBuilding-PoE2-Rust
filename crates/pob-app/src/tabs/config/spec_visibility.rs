@@ -71,6 +71,7 @@ const REAVER: &str = "Metadata/Items/Gems/SkillGemSkeletalReaver";
 const RAGE_III: &str = "Metadata/Items/Gems/SkillGemRageSupportThree";
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn shows_minion_rage_for_a_minion_supported_by_rage_iii() {
     let gems = [(BRUTE, 20.0), (RAGE_III, 1.0)];
     let build = minion_skill(&gems);
@@ -78,6 +79,7 @@ fn shows_minion_rage_for_a_minion_supported_by_rage_iii() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn shows_player_rage_for_a_player_skill_supported_by_rage_iii() {
     let mut doc = BuildDocument::new();
     doc.items.items.push(ItemEntry { id: Some(1.0), raw: "New Item\nMarauding Mace\nQuality: 0".into(), ..Default::default() });
@@ -89,6 +91,7 @@ fn shows_player_rage_for_a_player_skill_supported_by_rage_iii() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn shows_minion_rage_for_skeletal_reavers_without_rage_support() {
     let gems = [(REAVER, 20.0)];
     let build = minion_skill(&gems);
@@ -98,6 +101,7 @@ fn shows_minion_rage_for_skeletal_reavers_without_rage_support() {
 /// The nodes are marked allocated without a path, as the spec does. Shattering Concoction left
 /// the Pathfinder in 1.0, so the build uses the 0.5 tree.
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn granted_skills_with_exposure_stats_make_exposure_configurable() {
     let mut build = with_group(BuildDocument::new(), vec![DocGem::new("Fireball", 20.0, 0.0)]);
     convert_to_version(&mut build, "0_5", true).expect("0.5 tree");

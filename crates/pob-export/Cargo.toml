@@ -10,6 +10,8 @@ name = "pob-export"
 path = "src/main.rs"
 
 [features]
+# Builds and runs the tests that compare against the Lua (pob-oracle).
+parity = []
 default = ["gui"]
 # `gui`: the `browse` subcommand (the dat browser and spec editor window).
 gui = ["dep:eframe"]
@@ -33,3 +35,7 @@ serde_json.workspace = true
 
 [dev-dependencies]
 pob-oracle = { path = "../pob-oracle" }
+
+[[test]]
+name = "lj_table"
+required-features = ["parity"]

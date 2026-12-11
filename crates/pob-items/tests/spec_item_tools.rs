@@ -16,6 +16,7 @@ macro_rules! apply_range_cases {
     ($($name:ident: ($line:literal, $range:literal, $scalar:literal) => $expected:literal;)*) => {
         $(
             #[test]
+            #[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
             fn $name() {
                 check_apply_range($line, $range, $scalar, $expected);
             }
@@ -64,6 +65,7 @@ apply_range_cases! {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn keeps_range_sliders_for_lines_that_resolve_to_zero() {
     let raw = "Rarity: Rare\nName\nArcane Raiment\n{range:0.5}+(-1-1) to Maximum Power Charges";
     let item = item(raw);

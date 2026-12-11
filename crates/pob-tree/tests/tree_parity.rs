@@ -69,12 +69,14 @@ return out
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn tree_versions_match_lua() {
     let fx = Fixture::new();
     assert_eq!(fx.lua("return treeVersionList"), serde_json::json!(TREE_VERSIONS), "treeVersionList");
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn tree_matches_lua() {
     let mut failures = Vec::new();
     for version in TREE_VERSIONS {
@@ -212,6 +214,7 @@ fn sorted_mods(mods: &[pob_core::Mod]) -> Vec<String> {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn classes_maps_and_radii_match_lua() {
     for version in TREE_VERSIONS {
         compare_classes_maps_and_radii(&Fixture::for_version(version));

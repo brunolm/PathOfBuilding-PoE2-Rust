@@ -22,6 +22,7 @@ use crate::settings::Settings;
 use crate::tabs::tree::power::power_stats;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn does_not_colour_a_stat_as_modified_without_a_base_value() {
     let got = [stat_color(10.0, None, Some(90.0)), stat_color(10.0, Some(5.0), Some(90.0)), stat_color(100.0, None, Some(90.0))];
     assert_eq!(got, ["^7", pob_items::color::MAGIC, ColorCode::Negative.escape()]);
@@ -104,6 +105,7 @@ return { xml = build:SaveDB("x"), order = order, powers = powers }
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn sorts_defensive_item_stats_when_the_best_score_is_negative() {
     let lua = Oracle::boot(&Oracle::repo_root()).expect("boot oracle").eval_json(LUA_DEFENSIVE_SORT).expect("Lua sort");
     let fixture = Fixture::new(BuildDocument::load(lua["xml"].as_str().expect("xml")).expect("Lua save loads"));
@@ -143,6 +145,7 @@ return { labels = labels, selected = control.list[control.selIndex].modList }
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn sorts_crafted_modifier_replacements_without_retaining_the_selected_modifier() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     oracle.lua().globals().set("__raw", CRAFTED_CHEST).unwrap();
@@ -209,6 +212,7 @@ return snaps
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn jarngreipr_strength_satisfies_melee_weapons_and_skills() {
     let warnings = rust_warnings_for(LUA_JARNGREIPR);
     assert_eq!(warnings.len(), 7);
@@ -242,6 +246,7 @@ return snaps
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn solus_ipse_max_lineage_count() {
     let warnings = rust_warnings_for(LUA_SOLUS_IPSE);
     assert_eq!(warnings[0].len(), 2, "{:?}", warnings[0]);

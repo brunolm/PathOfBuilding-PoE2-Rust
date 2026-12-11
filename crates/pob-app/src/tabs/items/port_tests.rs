@@ -48,6 +48,7 @@ return { before = before, after = build:SaveDB("x"), id = id, socket = best }
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn deleting_a_jewel_unallocates_its_socket_in_other_trees_like_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let lua = oracle.eval_json(LUA_DELETE_SOCKETED_JEWEL).expect("Lua delete");
@@ -114,6 +115,7 @@ fn check_validate_weapons(raws: [&str; 2], kept: WeaponFlagState, changed: Weapo
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn losing_giants_blood_unequips_the_off_hand_like_lua() {
     let raws = ["Rarity: RARE\nParity Maul\nFelled Greatclub\n--\n+10 to Strength", "Rarity: RARE\nParity Hammer\nOak Greathammer\n--\n+10 to Dexterity"];
     let kept = WeaponFlagState { giants_blood: true, ..Default::default() };
@@ -121,6 +123,7 @@ fn losing_giants_blood_unequips_the_off_hand_like_lua() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn losing_arcane_archery_unequips_a_wand_beside_a_bow_like_lua() {
     let raws = ["Rarity: RARE\nParity Bow\nCrude Bow\n--\n+10 to Dexterity", "Rarity: RARE\nParity Wand\nDueling Wand\n--\n+10 to Intelligence"];
     let kept = WeaponFlagState { arcane_archery: true, ..Default::default() };
@@ -148,6 +151,7 @@ return { raw = items.displayItem:BuildRaw(), name = base.name }
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn crafting_a_variant_base_lists_its_variants_like_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let lua = oracle.eval_json(LUA_CRAFT_VARIANT_BASE).expect("Lua craft");
@@ -171,6 +175,7 @@ return newItem:BuildRaw()
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn shared_list_receives_database_items_like_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let raw = "Rarity: RARE\nParity Coat\nLeather Vest\n--\n+70 to maximum Life";
@@ -203,6 +208,7 @@ return out
 "#;
 
 #[test]
+#[cfg_attr(not(feature = "parity"), ignore = "runs the Lua; needs --features parity")]
 fn affix_tier_lines_match_lua() {
     let oracle = Oracle::boot(&Oracle::repo_root()).expect("boot oracle");
     let pairs = [
